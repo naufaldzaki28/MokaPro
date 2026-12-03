@@ -4,11 +4,18 @@ import './RestockModal.css';
 function createDefaultReference() {
   const now = new Date();
   const pad = (n) => String(n).padStart(2, '0');
-  return `RST-${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+  const suffix = Math.random().toString(36).slice(2, 6).toUpperCase().padEnd(4, 'X');
+  return `RST-${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}-${suffix}`;
 }
 
-export default function RestockModal({ isOpen, onClose, stocks, onSave }) {
-  const [selectedId, setSelectedId] = useState('');
+export default function RestockModal({
+  isOpen,
+  onClose,
+  stocks,
+  initialIngredientId = '',
+  onSave,
+}) {
+  const [selectedId, setSelectedId] = useState(() => (initialIngredientId ? String(initialIngredientId) : ''));
   const [amount, setAmount] = useState('');
   const [reference, setReference] = useState(createDefaultReference);
   const [note, setNote] = useState('');
@@ -18,6 +25,7 @@ export default function RestockModal({ isOpen, onClose, stocks, onSave }) {
   if (!isOpen) return null;
 
   const activeStocks = stocks.filter((item) => item.active !== false);
+  const selectedIngredient = activeStocks.find((item) => String(item.id) === String(selectedId)) || null;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -65,8 +73,9 @@ export default function RestockModal({ isOpen, onClose, stocks, onSave }) {
 
         <form onSubmit={handleSubmit}>
           <div className="form-group">
-            <label>Pilih bahan</label>
+            <label htmlFor="restock-ingredient-select">Pilih bahan</label>
             <select
+              id="restock-ingredient-select"
               value={selectedId}
               onChange={(e) => setSelectedId(e.target.value)}
               className="restock-input"
@@ -83,24 +92,34 @@ export default function RestockModal({ isOpen, onClose, stocks, onSave }) {
           </div>
 
           <div className="form-group">
-            <label>Jumlah tambahan</label>
+            <label htmlFor="restock-amount-input">
+              {selectedIngredient
+                ? `Jumlah tambahan (${selectedIngredient.unit})`
+                : 'Jumlah tambahan'}
+            </label>
             <input
+              id="restock-amount-input"
               type="number"
               min="0.001"
               step="0.001"
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
-              placeholder="Contoh: 500"
+              placeholder={selectedIngredient ? `Contoh: 500 (${selectedIngredient.unit})` : 'Contoh: 500'}
               className="restock-input"
               disabled={submitting}
               required
             />
-            <small className="helper-text">Jumlah mengikuti satuan bahan (g, ml, pcs).</small>
+            <small className="helper-text">
+              {selectedIngredient
+                ? `Stok tersedia saat ini: ${Number(selectedIngredient.available_quantity || 0).toLocaleString('id-ID', { maximumFractionDigits: 3 })} ${selectedIngredient.unit}.`
+                : 'Jumlah mengikuti satuan bahan (g, ml, pcs).'}
+            </small>
           </div>
 
           <div className="form-group">
-            <label>Nomor Referensi</label>
+            <label htmlFor="restock-reference-input">Nomor Referensi</label>
             <input
+              id="restock-reference-input"
               type="text"
               value={reference}
               onChange={(e) => setReference(e.target.value)}
@@ -112,8 +131,9 @@ export default function RestockModal({ isOpen, onClose, stocks, onSave }) {
           </div>
 
           <div className="form-group">
-            <label>Catatan (Opsional)</label>
+            <label htmlFor="restock-note-input">Catatan (Opsional)</label>
             <input
+              id="restock-note-input"
               type="text"
               value={note}
               onChange={(e) => setNote(e.target.value)}

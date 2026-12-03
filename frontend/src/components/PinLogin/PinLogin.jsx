@@ -85,7 +85,12 @@ export default function PinLogin({
       setPin('');
       navigate(destination);
     } catch (requestError) {
-      setErrorMessage(requestError.message || 'Login gagal. Silakan coba lagi.');
+      const serverMessage = requestError?.message || '';
+      const displayMessage = serverMessage === 'Invalid employee or PIN.'
+        ? 'PIN salah atau akun tidak sesuai peran. Silakan coba lagi.'
+        : (serverMessage || 'Login gagal. Silakan coba lagi.');
+      setErrorMessage(displayMessage);
+      setPin('');
     } finally {
       setSubmitting(false);
     }

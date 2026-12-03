@@ -48,11 +48,31 @@ SESSION_SECURE_COOKIE=false
 SESSION_SAME_SITE=lax
 ```
 
-Jalankan migrasi, seeder produk awal, dan buat akun karyawan (Admin / Kasir / Barista):
+Jalankan migrasi dan seeder awal (akun operasional default, produk katalog, bahan baku, stok awal, dan resep produk):
 
 ```bash
 php artisan migrate --seed
+```
+
+Akun default hasil seeder (PIN 6 angka):
+- **Pengelola 01** (`admin@mokapro.local`, role `admin`) — PIN default: `345678` (override via `MOKAPRO_SEED_ADMIN_PIN`)
+- **Kasir 01** (`kasir@mokapro.local`, role `cashier`) — PIN default: `123456` (override via `MOKAPRO_SEED_CASHIER_PIN`)
+- **Barista 01** (`barista@mokapro.local`, role `barista`) — PIN default: `234567` (override via `MOKAPRO_SEED_BARISTA_PIN`)
+
+> **Keamanan Production:** Segera ubah PIN default melalui **Admin → Karyawan & PIN** atau atur `MOKAPRO_SEED_*_PIN` di `.env` sebelum seeding. Anda juga tetap dapat membuat akun tambahan melalui CLI:
+
+```bash
 php artisan mokapro:employee
+```
+
+Konfigurasi opsional **QRIS Dinamis** di `backend/.env` (jika kosong, QRIS tetap menghasilkan payload EMVCo dinamis dalam **Mode Simulasi**; isi `MOKAPRO_QRIS_STATIC_PAYLOAD` dengan payload QRIS statis merchant resmi untuk mengaktifkan **Merchant Aktif**):
+
+```env
+MOKAPRO_QRIS_MERCHANT_NAME="MokaPro Coffee"
+MOKAPRO_QRIS_MERCHANT_CITY="Jakarta"
+MOKAPRO_QRIS_NMID=ID1020000000001
+MOKAPRO_QRIS_STATIC_PAYLOAD=
+MOKAPRO_QRIS_EXPIRY_SECONDS=300
 ```
 
 Jalankan server backend:

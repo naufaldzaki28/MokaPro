@@ -201,6 +201,41 @@ class InventoryTest extends TestCase
         ], ['Origin' => 'http://localhost'])->assertForbidden();
     }
 
+    public function test_inventory_summary_excludes_inactive_ingredients_from_low_stock_and_includes_recipes_and_restocks(): void
+    {
+        $this->asAdmin();
+        $product = $this->createProduct('ESP', 'Espresso');
+        $activeIngredient = $this->createIngredient('BEANS', 'Beans', '50.000');
+        $inactiveIngredient = $this->postJson('/api/admin/ingredients', [
+            'code' => 'OLD-SYRUP',
+            'name' => 'Old Syrup',
+            'unit' => 'ml',
+            'minimum_stock' => '100.000',
+            'active' => false,
+        ], ['Origin' => 'http://localhost'])->assertCreated()->json('data');
+
+        $this->restock($activeIngredient['id'], '100.000');
+        $this->createRecipe($product['id'], [[$activeIngredient['id'], '18.000']]);
+
+        $response = $this->getJson('/api/admin/inventory', ['Origin' => 'http://localhost'])
+            ->assertOk()
+            ->assertJsonCount(0, 'low_stock')
+            ->assertJsonCount(1, 'recipes')
+            ->assertJsonPath('recipes.0.name', 'Espresso')
+            ->assertJsonPath('recipes.0.active_recipe.ingredients.0.name', 'Beans')
+            ->assertJsonPath('recipes.0.active_recipe.ingredients.0.quantity', '18.000')
+            ->assertJsonCount(1, 'recent_restocks')
+            ->assertJsonPath('recent_restocks.0.items.0.quantity', '100.000');
+
+        $rows = collect($response->json('data'));
+        $inactiveRow = $rows->firstWhere('id', $inactiveIngredient['id']);
+        $activeRow = $rows->firstWhere('id', $activeIngredient['id']);
+
+        $this->assertFalse($inactiveRow['low_stock']);
+        $this->assertFalse($activeRow['can_change_unit']);
+        $this->assertTrue($inactiveRow['can_change_unit']);
+    }
+
     public function test_concurrent_orders_cannot_reserve_the_same_last_stock_on_mysql(): void
     {
         if (DB::connection()->getDriverName() !== 'mysql') {

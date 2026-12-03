@@ -2,19 +2,59 @@
 .inventory-main { flex: 1; padding: 32px 24px; max-width: 1200px; margin: 0 auto; width: 100%; box-sizing: border-box; }
 .alert-banner { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; padding: 16px; border-radius: 8px; margin-bottom: 24px; font-size: 14px; }
 .alert-banner strong { display: block; margin-bottom: 4px; }
-.inventory-content { display: grid; grid-template-columns: 1.5fr 1fr; gap: 24px; }
-.raw-materials-panel, .recipe-panel { background: white; border: 1px solid #ede5dc; border-radius: 12px; padding: 24px; }
+.inventory-feedback { margin-bottom: 16px; padding: 12px 16px; border-radius: 10px; font-size: 14px; }
+.inventory-feedback-error { background-color: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
+.inventory-feedback-success { background-color: #eef8f0; color: #1f6e3d; border: 1px solid #bbf7d0; }
+.inventory-content { display: grid; grid-template-columns: 1.5fr 1fr; gap: 24px; align-items: start; }
+.raw-materials-panel, .recipe-panel, .restock-history-panel { background: white; border: 1px solid #ede5dc; border-radius: 12px; padding: 24px; }
+.restock-history-panel { margin-top: 24px; }
 .panel-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
-.btn-restock { background: #3b2519; color: white; padding: 8px 16px; border-radius: 8px; border: none; font-weight: 600; cursor: pointer; }
+.panel-header h3 { margin: 0; font-size: 16px; color: #261a15; }
+.inventory-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.btn-restock { background: #3b2519; color: white; padding: 8px 16px; border-radius: 8px; border: none; font-weight: 600; cursor: pointer; font-size: 13px; }
+.btn-restock:disabled { opacity: 0.55; cursor: not-allowed; }
+.btn-restock-secondary { background: #6f4e37; }
+.create-ingredient-form { margin-bottom: 20px; padding: 16px; border-radius: 10px; background-color: #faf7f2; border: 1px solid #ede5dc; display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; align-items: end; }
+.create-ingredient-form label { display: block; font-size: 12px; font-weight: 600; color: #4a3427; margin-bottom: 4px; }
+.create-ingredient-form input, .create-ingredient-form select { width: 100%; padding: 8px; border-radius: 6px; border: 1px solid #dcd4cb; box-sizing: border-box; font-size: 13px; background: white; }
+.inventory-empty-state { padding: 24px; text-align: center; color: #7a6d64; }
+.table-scroll { overflow-x: auto; }
 .data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-.data-table th { text-align: left; padding-bottom: 12px; color: #7a6d64; border-bottom: 1px solid #f2ece6; }
-.data-table td { padding: 12px 0; border-bottom: 1px solid #f2ece6; color: #261a15; }
-.status { padding: 4px 8px; border-radius: 99px; font-weight: 600; font-size: 11px; }
+.data-table th { text-align: left; padding: 0 8px 12px; color: #7a6d64; border-bottom: 1px solid #f2ece6; white-space: nowrap; }
+.data-table td { padding: 12px 8px; border-bottom: 1px solid #f2ece6; color: #261a15; vertical-align: middle; }
+.item-code-sub { font-size: 11px; color: #7a6d64; margin-top: 2px; }
+.reserved-sub { color: #9a3412; font-size: 11px; margin-top: 2px; }
+.inline-edit-stack { display: flex; flex-direction: column; gap: 4px; min-width: 150px; }
+.inline-edit-stack input { padding: 6px; border-radius: 4px; border: 1px solid #dcd4cb; font-size: 12px; }
+.inline-unit-row { display: flex; align-items: center; gap: 6px; font-size: 11px; color: #7a6d64; }
+.inline-unit-row input { width: 64px; }
+.inline-min-input { width: 90px; padding: 6px; border-radius: 4px; border: 1px solid #dcd4cb; font-size: 12px; }
+.inline-status-select { padding: 6px; border-radius: 4px; border: 1px solid #dcd4cb; font-size: 12px; }
+.row-actions { display: flex; gap: 6px; flex-wrap: nowrap; }
+.status { padding: 4px 8px; border-radius: 99px; font-weight: 600; font-size: 11px; display: inline-block; }
 .status.safe { background: #d1fae5; color: #059669; }
 .status.low { background: #fee2e2; color: #dc2626; }
-.recipe-panel h3 { margin: 0 0 8px 0; font-size: 16px; }
-.recipe-panel .subtitle { font-size: 12px; color: #7a6d64; margin-bottom: 20px; }
-.recipe-card { background: #faf7f2; border: 1px solid #ede5dc; padding: 16px; border-radius: 8px; margin-bottom: 12px; }
-.recipe-card h4 { margin: 0 0 8px 0; font-size: 14px; color: #261a15; }
-.recipe-card p { margin: 0 0 4px 0; font-size: 12px; color: #7a6d64; display: flex; justify-content: space-between; }
-.btn-restock-small { background: #3b2519; color: white; padding: 4px 8px; border-radius: 4px; border: none; font-size: 11px; cursor: pointer; }
+.recipe-panel-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
+.recipe-panel h3 { margin: 0; font-size: 16px; color: #261a15; }
+.recipe-manage-link { font-size: 12px; font-weight: 600; color: #6f4e37; text-decoration: none; white-space: nowrap; }
+.recipe-manage-link:hover { text-decoration: underline; }
+.recipe-panel .subtitle { font-size: 12px; color: #7a6d64; margin: 0 0 18px; }
+.recipe-card { background: #faf7f2; border: 1px solid #ede5dc; padding: 14px 16px; border-radius: 8px; margin-bottom: 12px; }
+.recipe-card-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+.recipe-card h4 { margin: 0; font-size: 14px; color: #261a15; }
+.recipe-version-badge { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 99px; }
+.recipe-version-badge.configured { background: #eef8f0; color: #1f6e3d; }
+.recipe-version-badge.missing { background: #fef3c7; color: #92400e; }
+.recipe-card p { margin: 0 0 4px 0; font-size: 12px; color: #5c4d43; display: flex; justify-content: space-between; gap: 12px; }
+.recipe-card p:last-child { margin-bottom: 0; }
+.recipe-empty-note { color: #8a7c73 !important; font-style: italic; }
+.btn-restock-small { background: #3b2519; color: white; padding: 5px 10px; border-radius: 5px; border: none; font-size: 11px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.btn-quick-restock { background: #6f4e37; }
+.btn-save-inline { background: #10b981; }
+.btn-cancel-inline { background: #ef4444; }
+.restock-items-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.restock-item-pill { background: #faf7f2; border: 1px solid #ede5dc; border-radius: 99px; padding: 2px 10px; font-size: 12px; color: #3b2519; }
+
+@media (max-width: 960px) {
+  .inventory-content { grid-template-columns: 1fr; }
+}

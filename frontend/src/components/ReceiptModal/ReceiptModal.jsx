@@ -128,6 +128,12 @@ export default function ReceiptModal({
               <span>Pembayaran</span>
               <span>{formatPaymentLabel(order.payment_method)}</span>
             </div>
+            {order.payment_reference && (
+              <div className="receipt-meta-row">
+                <span>Ref. Pembayaran</span>
+                <span>{order.payment_reference}</span>
+              </div>
+            )}
           </div>
 
           <div className="receipt-divider" />

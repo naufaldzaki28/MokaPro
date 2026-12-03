@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\CategoryController;
 use App\Http\Controllers\Api\InventoryController;
 use App\Http\Controllers\Api\OrderController;
 use App\Http\Controllers\Api\ProductController;
+use App\Http\Controllers\Api\QrisController;
 use App\Http\Controllers\Api\RecipeController;
 use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\SessionController;
@@ -29,6 +30,8 @@ Route::post('/shifts/close', [ShiftController::class, 'close'])
     ->middleware(['auth:web', 'role:cashier']);
 
 // Transaksi, Riwayat & KDS
+Route::post('/payments/qris/generate', [QrisController::class, 'generate'])
+    ->middleware(['auth:web', 'role:cashier,admin']);
 Route::get('/orders', [OrderController::class, 'index'])
     ->middleware(['auth:web', 'role:cashier,admin']);
 Route::post('/orders', [OrderController::class, 'store'])

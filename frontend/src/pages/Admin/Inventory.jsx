@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import DashboardNavbar from '../../components/DashboardNavbar/DashboardNavbar';
 import RestockModal from '../../components/RestockModal/RestockModal';
 import { apiFetch } from '../../lib/api';
@@ -7,6 +8,19 @@ import './Inventory.css';
 function formatQuantity(value) {
   const num = Number(value || 0);
   return num.toLocaleString('id-ID', { maximumFractionDigits: 3 });
+}
+
+function formatDateTime(isoString) {
+  if (!isoString) return '-';
+  const date = new Date(isoString);
+  if (Number.isNaN(date.getTime())) return isoString;
+  return date.toLocaleString('id-ID', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
 }
 
 function toThreeDecimalString(value) {
@@ -20,11 +34,15 @@ function toThreeDecimalString(value) {
 export default function Inventory() {
   const [stocks, setStocks] = useState([]);
   const [lowStockItems, setLowStockItems] = useState([]);
-  const [products, setProducts] = useState([]);
+  const [recipes, setRecipes] = useState([]);
+  const [recentRestocks, setRecentRestocks] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [feedback, setFeedback] = useState('');
+
   const [isRestockModalOpen, setIsRestockModalOpen] = useState(false);
+  const [restockTargetId, setRestockTargetId] = useState('');
+  const [restockModalKey, setRestockModalKey] = useState(0);
 
   // Create ingredient form state
   const [showCreateForm, setShowCreateForm] = useState(false);
@@ -33,6 +51,7 @@ export default function Inventory() {
     name: '',
     unit: 'g',
     minimum_stock: '0',
+    initial_stock: '',
     active: true,
   });
   const [creatingIngredient, setCreatingIngredient] = useState(false);
@@ -45,24 +64,19 @@ export default function Inventory() {
     unit: 'g',
     minimum_stock: '0',
     active: true,
+    can_change_unit: true,
   });
   const [savingEdit, setSavingEdit] = useState(false);
 
   const fetchInventoryData = useCallback(async () => {
-    const [inventoryResponse, productsResponse] = await Promise.all([
-      apiFetch('/api/admin/inventory'),
-      apiFetch('/api/products'),
-    ]);
-
-    const [inventoryPayload, productsPayload] = await Promise.all([
-      inventoryResponse.json(),
-      productsResponse.json(),
-    ]);
+    const inventoryResponse = await apiFetch('/api/admin/inventory');
+    const inventoryPayload = await inventoryResponse.json();
 
     return {
       stocks: Array.isArray(inventoryPayload.data) ? inventoryPayload.data : [],
       lowStockItems: Array.isArray(inventoryPayload.low_stock) ? inventoryPayload.low_stock : [],
-      products: Array.isArray(productsPayload.data) ? productsPayload.data : [],
+      recipes: Array.isArray(inventoryPayload.recipes) ? inventoryPayload.recipes : [],
+      recentRestocks: Array.isArray(inventoryPayload.recent_restocks) ? inventoryPayload.recent_restocks : [],
     };
   }, []);
 
@@ -74,7 +88,8 @@ export default function Inventory() {
       const result = await fetchInventoryData();
       setStocks(result.stocks);
       setLowStockItems(result.lowStockItems);
-      setProducts(result.products);
+      setRecipes(result.recipes);
+      setRecentRestocks(result.recentRestocks);
     } catch (requestError) {
       setError(requestError.message || 'Gagal memuat data inventaris dari server.');
     } finally {
@@ -90,7 +105,8 @@ export default function Inventory() {
         if (!cancelled) {
           setStocks(result.stocks);
           setLowStockItems(result.lowStockItems);
-          setProducts(result.products);
+          setRecipes(result.recipes);
+          setRecentRestocks(result.recentRestocks);
           setError('');
         }
       })
@@ -109,6 +125,14 @@ export default function Inventory() {
       cancelled = true;
     };
   }, [fetchInventoryData]);
+
+  const openRestockModal = (ingredientId = '') => {
+    setError('');
+    setFeedback('');
+    setRestockTargetId(ingredientId ? String(ingredientId) : '');
+    setRestockModalKey((prev) => prev + 1);
+    setIsRestockModalOpen(true);
+  };
 
   const handleRestockSave = async ({ ingredientId, quantity, reference, note }) => {
     setFeedback('');
@@ -134,8 +158,17 @@ export default function Inventory() {
   const handleCreateIngredient = async (e) => {
     e.preventDefault();
     const minStock = toThreeDecimalString(createForm.minimum_stock);
-    if (!createForm.code.trim() || !createForm.name.trim() || !createForm.unit.trim() || minStock === null) {
-      setError('Lengkapi kode, nama, satuan unit, dan stok minimum bahan baku yang valid.');
+    const hasInitialStock = String(createForm.initial_stock).trim() !== '';
+    const initialStock = hasInitialStock ? toThreeDecimalString(createForm.initial_stock) : '0.000';
+
+    if (
+      !createForm.code.trim()
+      || !createForm.name.trim()
+      || !createForm.unit.trim()
+      || minStock === null
+      || initialStock === null
+    ) {
+      setError('Lengkapi kode, nama, satuan unit, stok awal, dan stok minimum bahan baku yang valid.');
       return;
     }
 
@@ -144,7 +177,7 @@ export default function Inventory() {
     setFeedback('');
 
     try {
-      await apiFetch('/api/admin/ingredients', {
+      const response = await apiFetch('/api/admin/ingredients', {
         method: 'POST',
         body: JSON.stringify({
           code: createForm.code.trim(),
@@ -155,16 +188,42 @@ export default function Inventory() {
         }),
       });
 
+      const payload = await response.json();
+      const created = payload?.data;
+      const initialNum = Number(initialStock);
+
+      if (created?.id && initialNum > 0 && createForm.active) {
+        const ref = `INIT-${created.code}-${Date.now().toString(36).toUpperCase()}`;
+        await apiFetch('/api/admin/restocks', {
+          method: 'POST',
+          body: JSON.stringify({
+            reference: ref,
+            note: 'Stok awal saat tambah bahan',
+            items: [
+              {
+                ingredient_id: Number(created.id),
+                quantity: initialStock,
+              },
+            ],
+          }),
+        });
+      }
+
       setCreateForm({
         code: '',
         name: '',
         unit: 'g',
         minimum_stock: '0',
+        initial_stock: '',
         active: true,
       });
       setShowCreateForm(false);
       await loadInventory();
-      setFeedback('Bahan baku baru berhasil ditambahkan.');
+      setFeedback(
+        initialNum > 0 && createForm.active
+          ? 'Bahan baku baru dan stok awal berhasil ditambahkan.'
+          : 'Bahan baku baru berhasil ditambahkan.',
+      );
     } catch (requestError) {
       setError(requestError.message || 'Gagal menambahkan bahan baku.');
     } finally {
@@ -182,6 +241,7 @@ export default function Inventory() {
       unit: item.unit || 'g',
       minimum_stock: String(Number(item.minimum_stock || 0)),
       active: Boolean(item.active),
+      can_change_unit: item.can_change_unit !== false,
     });
   };
 
@@ -197,15 +257,20 @@ export default function Inventory() {
     setFeedback('');
 
     try {
+      const payload = {
+        code: editForm.code.trim(),
+        name: editForm.name.trim(),
+        minimum_stock: minStock,
+        active: Boolean(editForm.active),
+      };
+
+      if (editForm.can_change_unit) {
+        payload.unit = editForm.unit.trim();
+      }
+
       await apiFetch(`/api/admin/ingredients/${editingId}`, {
         method: 'PATCH',
-        body: JSON.stringify({
-          code: editForm.code.trim(),
-          name: editForm.name.trim(),
-          unit: editForm.unit.trim(),
-          minimum_stock: minStock,
-          active: Boolean(editForm.active),
-        }),
+        body: JSON.stringify(payload),
       });
 
       setEditingId(null);
@@ -235,13 +300,13 @@ export default function Inventory() {
         )}
 
         {error && (
-          <div role="alert" style={{ marginBottom: '16px', padding: '12px 16px', borderRadius: '10px', backgroundColor: '#fef2f2', color: '#b91c1c', fontSize: '14px' }}>
+          <div role="alert" className="inventory-feedback inventory-feedback-error">
             {error}
           </div>
         )}
 
         {feedback && (
-          <div role="status" style={{ marginBottom: '16px', padding: '12px 16px', borderRadius: '10px', backgroundColor: '#eef8f0', color: '#1f6e3d', fontSize: '14px' }}>
+          <div role="status" className="inventory-feedback inventory-feedback-success">
             {feedback}
           </div>
         )}
@@ -250,11 +315,10 @@ export default function Inventory() {
           <div className="raw-materials-panel">
             <div className="panel-header" style={{ flexWrap: 'wrap', gap: '10px' }}>
               <h3>Inventaris Bahan Raw (Otomatis Terpotong)</h3>
-              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+              <div className="inventory-actions">
                 <button
                   type="button"
-                  className="btn-restock"
-                  style={{ backgroundColor: '#6f4e37' }}
+                  className="btn-restock btn-restock-secondary"
                   onClick={() => {
                     setShowCreateForm((prev) => !prev);
                     setError('');
@@ -263,84 +327,75 @@ export default function Inventory() {
                 >
                   {showCreateForm ? 'Tutup Form' : '+ Tambah Bahan'}
                 </button>
-                <button
-                  type="button"
-                  className="btn-restock"
-                  onClick={() => setIsRestockModalOpen(true)}
-                  disabled={loading || stocks.filter((s) => s.active !== false).length === 0}
-                >
-                  + Restock Bahan
-                </button>
               </div>
             </div>
 
             {showCreateForm && (
-              <form
-                onSubmit={handleCreateIngredient}
-                style={{
-                  marginBottom: '20px',
-                  padding: '16px',
-                  borderRadius: '10px',
-                  backgroundColor: '#faf7f2',
-                  border: '1px solid #ede5dc',
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))',
-                  gap: '10px',
-                  alignItems: 'end',
-                }}
-              >
+              <form onSubmit={handleCreateIngredient} className="create-ingredient-form">
                 <div>
-                  <label style={{ display: 'block', fontSize: '12px', marginBottom: '4px' }}>Kode Bahan</label>
+                  <label htmlFor="ing-code">Kode Bahan</label>
                   <input
+                    id="ing-code"
                     type="text"
                     value={createForm.code}
                     onChange={(e) => setCreateForm({ ...createForm, code: e.target.value })}
                     placeholder="Contoh: BEANS-01"
-                    style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #dcd4cb', boxSizing: 'border-box' }}
                     required
                   />
                 </div>
                 <div>
-                  <label style={{ display: 'block', fontSize: '12px', marginBottom: '4px' }}>Nama Bahan</label>
+                  <label htmlFor="ing-name">Nama Bahan</label>
                   <input
+                    id="ing-name"
                     type="text"
                     value={createForm.name}
                     onChange={(e) => setCreateForm({ ...createForm, name: e.target.value })}
                     placeholder="Biji Kopi Arabica"
-                    style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #dcd4cb', boxSizing: 'border-box' }}
                     required
                   />
                 </div>
                 <div>
-                  <label style={{ display: 'block', fontSize: '12px', marginBottom: '4px' }}>Satuan Unit</label>
+                  <label htmlFor="ing-unit">Satuan Unit</label>
                   <input
+                    id="ing-unit"
                     type="text"
                     value={createForm.unit}
                     onChange={(e) => setCreateForm({ ...createForm, unit: e.target.value })}
                     placeholder="g / ml / pcs"
                     maxLength={16}
-                    style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #dcd4cb', boxSizing: 'border-box' }}
                     required
                   />
                 </div>
                 <div>
-                  <label style={{ display: 'block', fontSize: '12px', marginBottom: '4px' }}>Min. Stok</label>
+                  <label htmlFor="ing-initial">Stok Awal (Opsional)</label>
                   <input
+                    id="ing-initial"
+                    type="number"
+                    min="0"
+                    step="0.001"
+                    value={createForm.initial_stock}
+                    onChange={(e) => setCreateForm({ ...createForm, initial_stock: e.target.value })}
+                    placeholder="0"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="ing-min">Min. Stok</label>
+                  <input
+                    id="ing-min"
                     type="number"
                     min="0"
                     step="0.001"
                     value={createForm.minimum_stock}
                     onChange={(e) => setCreateForm({ ...createForm, minimum_stock: e.target.value })}
-                    style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #dcd4cb', boxSizing: 'border-box' }}
                     required
                   />
                 </div>
                 <div>
-                  <label style={{ display: 'block', fontSize: '12px', marginBottom: '4px' }}>Status</label>
+                  <label htmlFor="ing-status">Status</label>
                   <select
+                    id="ing-status"
                     value={createForm.active ? 'Aktif' : 'Nonaktif'}
                     onChange={(e) => setCreateForm({ ...createForm, active: e.target.value === 'Aktif' })}
-                    style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #dcd4cb', boxSizing: 'border-box' }}
                   >
                     <option value="Aktif">Aktif</option>
                     <option value="Nonaktif">Nonaktif</option>
@@ -355,171 +410,249 @@ export default function Inventory() {
             )}
 
             {loading ? (
-              <p role="status" style={{ padding: '24px', textAlign: 'center', color: '#7a6d64' }}>
+              <p role="status" className="inventory-empty-state">
                 Memuat data inventaris...
               </p>
             ) : stocks.length === 0 ? (
-              <p style={{ padding: '24px', textAlign: 'center', color: '#7a6d64' }}>
+              <p className="inventory-empty-state">
                 Belum ada bahan baku terdaftar. Klik &quot;+ Tambah Bahan&quot; untuk menambahkan.
               </p>
             ) : (
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>Bahan Raw</th>
-                    <th>Tersedia</th>
-                    <th>Min. Stok</th>
-                    <th>Status</th>
-                    <th>Aksi</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {stocks.map((item) => (
-                    <tr key={item.id}>
-                      {editingId === item.id ? (
-                        <>
-                          <td>
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', paddingRight: '8px' }}>
-                              <input
-                                type="text"
-                                value={editForm.code}
-                                onChange={(e) => setEditForm({ ...editForm, code: e.target.value })}
-                                placeholder="Kode"
-                                style={{ padding: '6px', borderRadius: '4px', border: '1px solid #dcd4cb', fontSize: '12px' }}
-                              />
-                              <input
-                                type="text"
-                                value={editForm.name}
-                                onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
-                                placeholder="Nama bahan"
-                                style={{ padding: '6px', borderRadius: '4px', border: '1px solid #dcd4cb', fontSize: '12px' }}
-                              />
-                            </div>
-                          </td>
-                          <td>
-                            <input
-                              type="text"
-                              value={editForm.unit}
-                              onChange={(e) => setEditForm({ ...editForm, unit: e.target.value })}
-                              maxLength={16}
-                              style={{ width: '64px', padding: '6px', borderRadius: '4px', border: '1px solid #dcd4cb', fontSize: '12px' }}
-                              title="Satuan unit"
-                            />
-                          </td>
-                          <td>
-                            <input
-                              type="number"
-                              min="0"
-                              step="0.001"
-                              value={editForm.minimum_stock}
-                              onChange={(e) => setEditForm({ ...editForm, minimum_stock: e.target.value })}
-                              style={{ width: '90px', padding: '6px', borderRadius: '4px', border: '1px solid #dcd4cb', fontSize: '12px' }}
-                            />
-                          </td>
-                          <td>
-                            <select
-                              value={editForm.active ? 'Aktif' : 'Nonaktif'}
-                              onChange={(e) => setEditForm({ ...editForm, active: e.target.value === 'Aktif' })}
-                              style={{ padding: '6px', borderRadius: '4px', border: '1px solid #dcd4cb', fontSize: '12px' }}
-                            >
-                              <option value="Aktif">Aktif</option>
-                              <option value="Nonaktif">Nonaktif</option>
-                            </select>
-                          </td>
-                          <td>
-                            <div style={{ display: 'flex', gap: '4px' }}>
-                              <button
-                                type="button"
-                                className="btn-restock-small"
-                                style={{ backgroundColor: '#10b981' }}
-                                disabled={savingEdit}
-                                onClick={handleSaveEdit}
-                              >
-                                {savingEdit ? '...' : 'Simpan'}
-                              </button>
-                              <button
-                                type="button"
-                                className="btn-restock-small"
-                                style={{ backgroundColor: '#ef4444' }}
-                                disabled={savingEdit}
-                                onClick={() => setEditingId(null)}
-                              >
-                                Batal
-                              </button>
-                            </div>
-                          </td>
-                        </>
-                      ) : (
-                        <>
-                          <td>
-                            <strong>{item.name}</strong>
-                            <div style={{ fontSize: '11px', color: '#7a6d64' }}>
-                              {item.code}{item.active === false ? ' • Nonaktif' : ''}
-                            </div>
-                          </td>
-                          <td>
-                            <strong>{formatQuantity(item.available_quantity)}</strong> {item.unit}
-                            {Number(item.reserved_quantity) > 0 && (
-                              <div style={{ color: '#9a3412', fontSize: '11px' }}>
-                                Aktual: {formatQuantity(item.actual_quantity)} (-{formatQuantity(item.reserved_quantity)} reserved)
-                              </div>
-                            )}
-                          </td>
-                          <td>{formatQuantity(item.minimum_stock)} {item.unit}</td>
-                          <td>
-                            <span className={`status ${!item.active || item.low_stock ? 'low' : 'safe'}`}>
-                              {!item.active ? 'Nonaktif' : (item.low_stock ? 'Menipis' : 'Aman')}
-                            </span>
-                          </td>
-                          <td>
-                            <button
-                              type="button"
-                              className="btn-restock-small"
-                              onClick={() => handleStartEdit(item)}
-                            >
-                              Edit
-                            </button>
-                          </td>
-                        </>
-                      )}
+              <div className="table-scroll">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Bahan Raw</th>
+                      <th>Tersedia</th>
+                      <th>Min. Stok</th>
+                      <th>Status</th>
+                      <th>Aksi</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {stocks.map((item) => (
+                      <tr key={item.id}>
+                        {editingId === item.id ? (
+                          <>
+                            <td>
+                              <div className="inline-edit-stack">
+                                <input
+                                  type="text"
+                                  value={editForm.code}
+                                  onChange={(e) => setEditForm({ ...editForm, code: e.target.value })}
+                                  placeholder="Kode"
+                                  aria-label="Kode bahan"
+                                />
+                                <input
+                                  type="text"
+                                  value={editForm.name}
+                                  onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
+                                  placeholder="Nama bahan"
+                                  aria-label="Nama bahan"
+                                />
+                                <div className="inline-unit-row">
+                                  <label htmlFor={`edit-unit-${item.id}`}>Satuan:</label>
+                                  <input
+                                    id={`edit-unit-${item.id}`}
+                                    type="text"
+                                    value={editForm.unit}
+                                    onChange={(e) => setEditForm({ ...editForm, unit: e.target.value })}
+                                    maxLength={16}
+                                    disabled={!editForm.can_change_unit}
+                                    title={editForm.can_change_unit
+                                      ? 'Satuan unit'
+                                      : 'Satuan tidak dapat diubah karena bahan sudah memiliki riwayat stok atau resep'}
+                                  />
+                                </div>
+                              </div>
+                            </td>
+                            <td>
+                              <strong>{formatQuantity(item.available_quantity)}</strong> {item.unit}
+                            </td>
+                            <td>
+                              <input
+                                type="number"
+                                min="0"
+                                step="0.001"
+                                value={editForm.minimum_stock}
+                                onChange={(e) => setEditForm({ ...editForm, minimum_stock: e.target.value })}
+                                className="inline-min-input"
+                                aria-label="Minimum stok"
+                              />
+                            </td>
+                            <td>
+                              <select
+                                value={editForm.active ? 'Aktif' : 'Nonaktif'}
+                                onChange={(e) => setEditForm({ ...editForm, active: e.target.value === 'Aktif' })}
+                                className="inline-status-select"
+                                aria-label="Status bahan"
+                              >
+                                <option value="Aktif">Aktif</option>
+                                <option value="Nonaktif">Nonaktif</option>
+                              </select>
+                            </td>
+                            <td>
+                              <div className="row-actions">
+                                <button
+                                  type="button"
+                                  className="btn-restock-small btn-save-inline"
+                                  disabled={savingEdit}
+                                  onClick={handleSaveEdit}
+                                >
+                                  {savingEdit ? '...' : 'Simpan'}
+                                </button>
+                                <button
+                                  type="button"
+                                  className="btn-restock-small btn-cancel-inline"
+                                  disabled={savingEdit}
+                                  onClick={() => setEditingId(null)}
+                                >
+                                  Batal
+                                </button>
+                              </div>
+                            </td>
+                          </>
+                        ) : (
+                          <>
+                            <td>
+                              <strong>{item.name}</strong>
+                              <div className="item-code-sub">
+                                {item.code}{item.active === false ? ' • Nonaktif' : ''}
+                              </div>
+                            </td>
+                            <td>
+                              <strong>{formatQuantity(item.available_quantity)}</strong> {item.unit}
+                              {Number(item.reserved_quantity) > 0 && (
+                                <div className="reserved-sub">
+                                  Aktual: {formatQuantity(item.actual_quantity)} (-{formatQuantity(item.reserved_quantity)} reserved)
+                                </div>
+                              )}
+                            </td>
+                            <td>{formatQuantity(item.minimum_stock)} {item.unit}</td>
+                            <td>
+                              <span className={`status ${!item.active || item.low_stock ? 'low' : 'safe'}`}>
+                                {!item.active ? 'Nonaktif' : (item.low_stock ? 'Menipis' : 'Aman')}
+                              </span>
+                            </td>
+                            <td>
+                              <div className="row-actions">
+                                {item.active !== false && (
+                                  <button
+                                    type="button"
+                                    className="btn-restock-small btn-quick-restock"
+                                    onClick={() => openRestockModal(item.id)}
+                                  >
+                                    + Restock
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  className="btn-restock-small"
+                                  onClick={() => handleStartEdit(item)}
+                                >
+                                  Edit
+                                </button>
+                              </div>
+                            </td>
+                          </>
+                        )}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             )}
           </div>
 
           <div className="recipe-panel">
-            <h3>Resep &amp; Potong Stok Per Porsi</h3>
-            <p className="subtitle">Pengurangan stok terjadi otomatis melalui transaksi pembayaran di Kasir. Atur detail resep di halaman Menu.</p>
+            <div className="recipe-panel-header">
+              <h3>Resep &amp; Potong Stok Per Porsi</h3>
+              <Link to="/admin/menu" className="recipe-manage-link">
+                Atur Resep →
+              </Link>
+            </div>
+            <p className="subtitle">Pengurangan stok terjadi otomatis saat pembayaran di Kasir.</p>
 
-            {products.length === 0 ? (
+            {recipes.length === 0 ? (
               <p style={{ color: '#7a6d64', fontSize: '14px' }}>Belum ada produk aktif.</p>
             ) : (
-              products.map((product) => (
+              recipes.map((product) => (
                 <div key={product.id} className="recipe-card">
-                  <h4>{product.name}</h4>
-                  <p>
-                    • Status Resep{' '}
-                    <span>
-                      {product.active_recipe
-                        ? `Aktif (v${product.active_recipe.version})`
-                        : 'Belum diatur'}
+                  <div className="recipe-card-header">
+                    <h4>{product.name}</h4>
+                    <span className={`recipe-version-badge ${product.active_recipe ? 'configured' : 'missing'}`}>
+                      {product.active_recipe ? `v${product.active_recipe.version}` : 'Belum diatur'}
                     </span>
-                  </p>
+                  </div>
+                  {product.active_recipe && product.active_recipe.ingredients.length > 0 ? (
+                    product.active_recipe.ingredients.map((ing) => (
+                      <p key={ing.ingredient_id}>
+                        <span>• {ing.name}</span>
+                        <span>-{formatQuantity(ing.quantity)} {ing.unit} / porsi</span>
+                      </p>
+                    ))
+                  ) : (
+                    <p className="recipe-empty-note">
+                      <span>Belum ada takaran bahan baku.</span>
+                    </p>
+                  )}
                 </div>
               ))
             )}
           </div>
         </div>
+
+        {recentRestocks.length > 0 && (
+          <section className="restock-history-panel">
+            <div className="panel-header" style={{ marginBottom: '12px' }}>
+              <h3>Riwayat Restock Terbaru</h3>
+            </div>
+            <div className="table-scroll">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Referensi</th>
+                    <th>Waktu</th>
+                    <th>Bahan &amp; Tambahan</th>
+                    <th>Petugas</th>
+                    <th>Catatan</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {recentRestocks.map((restock) => (
+                    <tr key={restock.id}>
+                      <td><strong>{restock.reference}</strong></td>
+                      <td>{formatDateTime(restock.created_at)}</td>
+                      <td>
+                        <div className="restock-items-list">
+                          {(restock.items || []).map((item) => (
+                            <span key={`${restock.id}-${item.ingredient_id}`} className="restock-item-pill">
+                              +{formatQuantity(item.quantity)} {item.unit} {item.name}
+                            </span>
+                          ))}
+                        </div>
+                      </td>
+                      <td>{restock.created_by_name || '-'}</td>
+                      <td>{restock.note || '-'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        )}
       </main>
 
-      <RestockModal
-        isOpen={isRestockModalOpen}
-        onClose={() => setIsRestockModalOpen(false)}
-        stocks={stocks}
-        onSave={handleRestockSave}
-      />
+      {isRestockModalOpen && (
+        <RestockModal
+          key={restockModalKey}
+          isOpen={isRestockModalOpen}
+          onClose={() => setIsRestockModalOpen(false)}
+          stocks={stocks}
+          initialIngredientId={restockTargetId}
+          onSave={handleRestockSave}
+        />
+      )}
     </div>
   );
 }

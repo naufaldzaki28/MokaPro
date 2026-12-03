@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Exceptions\InsufficientStock;
 use App\Exceptions\ReservationExpired;
 use App\Http\Controllers\Controller;
+use App\Models\Ingredient;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\Shift;
@@ -56,6 +57,7 @@ class OrderController extends Controller
             'table_number' => ['nullable', 'string', 'max:64'],
             'seats' => ['nullable', 'integer', 'min:1', 'max:50'],
             'payment_method' => ['required', 'string', Rule::in(['cash', 'qris', 'Tunai', 'QRIS'])],
+            'payment_reference' => ['nullable', 'string', 'max:128'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.id' => ['required', 'integer', Rule::exists('products', 'id')->where('active', true)],
             'items.*.quantity' => ['required', 'integer', 'min:1'],
@@ -153,6 +155,12 @@ class OrderController extends Controller
 
                 $orderNumber = $this->generateUniqueOrderNumber();
 
+                $paymentReference = $normalizedPayment === 'qris'
+                    && isset($validated['payment_reference'])
+                    && trim((string) $validated['payment_reference']) !== ''
+                    ? trim((string) $validated['payment_reference'])
+                    : null;
+
                 $newOrder = Order::query()->create([
                     'user_id' => $userId,
                     'shift_id' => $activeShiftId,
@@ -164,6 +172,7 @@ class OrderController extends Controller
                     'tax' => number_format($tax, 2, '.', ''),
                     'total' => number_format($total, 2, '.', ''),
                     'payment_method' => $normalizedPayment,
+                    'payment_reference' => $paymentReference,
                     'status' => Order::STATUS_PENDING,
                 ]);
 
@@ -185,9 +194,14 @@ class OrderController extends Controller
         } catch (ValidationException $e) {
             throw $e;
         } catch (InsufficientStock $e) {
+            $ingredientName = Ingredient::query()->whereKey($e->ingredientId)->value('name');
+            $message = $ingredientName
+                ? "Stok bahan baku {$ingredientName} tidak mencukupi untuk memproses pesanan ini."
+                : 'Stok bahan baku tidak mencukupi untuk memproses pesanan ini.';
+
             return response()->json([
                 'status' => 'error',
-                'message' => 'Stok bahan baku tidak mencukupi untuk memproses pesanan ini.',
+                'message' => $message,
                 'ingredient_id' => $e->ingredientId,
             ], 422);
         } catch (ReservationExpired) {
@@ -246,6 +260,7 @@ class OrderController extends Controller
             'tax' => $order->tax,
             'total' => $order->total,
             'payment_method' => $order->payment_method,
+            'payment_reference' => $order->payment_reference,
             'status' => $order->status,
             'cashier' => $order->user === null ? null : [
                 'id' => $order->user->id,

@@ -328,11 +328,16 @@ class RecipeInventoryService
         $rows = [];
         $lowStock = [];
 
-        foreach (Ingredient::query()->orderBy('name')->get() as $ingredient) {
+        $ingredients = Ingredient::query()
+            ->withExists(['recipeIngredients', 'movements'])
+            ->orderBy('name')
+            ->get();
+
+        foreach ($ingredients as $ingredient) {
             $actual = $this->toThousandths($ingredient->actual_quantity);
             $reserved = $this->activeReservationThousandths($ingredient->id);
             $available = $actual - $reserved;
-            $isLow = $available <= $this->toThousandths($ingredient->minimum_stock);
+            $isLow = $ingredient->active && $available <= $this->toThousandths($ingredient->minimum_stock);
             $row = [
                 'id' => $ingredient->id,
                 'code' => $ingredient->code,
@@ -344,6 +349,7 @@ class RecipeInventoryService
                 'minimum_stock' => $ingredient->minimum_stock,
                 'active' => $ingredient->active,
                 'low_stock' => $isLow,
+                'can_change_unit' => ! $ingredient->recipe_ingredients_exists && ! $ingredient->movements_exists,
             ];
             $rows[] = $row;
 

@@ -8,11 +8,15 @@ use App\Models\Role;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Pipeline\Pipeline;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Laravel\Fortify\Actions\AttemptToAuthenticate;
+use Laravel\Fortify\Actions\PrepareAuthenticatedSession;
+use Laravel\Fortify\Contracts\LoginResponse;
+use Laravel\Fortify\Contracts\LogoutResponse;
 
 class SessionController extends Controller
 {
@@ -35,11 +39,10 @@ class SessionController extends Controller
         return response()->json(['data' => $employees]);
     }
 
-    public function store(LoginRequest $request): JsonResponse
+    public function store(LoginRequest $request, LoginResponse $loginResponse): JsonResponse
     {
         $employeeId = (int) $request->validated('employee_id');
         $roleCode = $request->validated('role');
-        $pin = $request->validated('pin');
         $failureKey = $this->failureKey($employeeId);
         $lockoutKey = $this->lockoutKey($employeeId);
 
@@ -47,17 +50,19 @@ class SessionController extends Controller
             $this->rejectCredentials();
         }
 
-        $employee = User::query()
-            ->whereKey($employeeId)
-            ->where('active', true)
-            ->first();
-
-        $credentialsMatch = $employee
-            && $employee->hasRole($roleCode)
-            && $employee->pin_hash !== null
-            && Hash::check($pin, $employee->pin_hash);
-
-        if (! $credentialsMatch) {
+        try {
+            app(Pipeline::class)
+                ->send($request)
+                ->through([
+                    AttemptToAuthenticate::class,
+                    PrepareAuthenticatedSession::class,
+                ])
+                ->then(function (Request $authenticatedRequest) use ($failureKey, $lockoutKey, $roleCode): void {
+                    RateLimiter::clear($failureKey);
+                    RateLimiter::clear($lockoutKey);
+                    $authenticatedRequest->session()->put('active_role', $roleCode);
+                });
+        } catch (ValidationException) {
             if (RateLimiter::hit($failureKey, self::FAILURE_DECAY_SECONDS) >= self::FAILURE_LIMIT) {
                 RateLimiter::hit($lockoutKey, self::FAILURE_DECAY_SECONDS);
             }
@@ -65,20 +70,10 @@ class SessionController extends Controller
             $this->rejectCredentials();
         }
 
-        RateLimiter::clear($failureKey);
-        RateLimiter::clear($lockoutKey);
+        /** @var JsonResponse $response */
+        $response = $loginResponse->toResponse($request);
 
-        Auth::login($employee);
-        $request->session()->regenerate();
-        $request->session()->put('active_role', $roleCode);
-
-        return response()->json([
-            'employee' => [
-                'id' => $employee->id,
-                'name' => $employee->name,
-            ],
-            'active_role' => $roleCode,
-        ]);
+        return $response;
     }
 
     public function show(Request $request): JsonResponse
@@ -110,13 +105,16 @@ class SessionController extends Controller
         ]);
     }
 
-    public function destroy(Request $request): JsonResponse
+    public function destroy(Request $request, LogoutResponse $logoutResponse): JsonResponse
     {
         Auth::guard('web')->logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return response()->json([], 204);
+        /** @var JsonResponse $response */
+        $response = $logoutResponse->toResponse($request);
+
+        return $response;
     }
 
     public static function clearLoginLockout(int $employeeId): void

@@ -242,7 +242,7 @@ export default function Cashier() {
     setIsPaymentModalOpen(true);
   };
 
-  const handlePaymentConfirm = async ({ method, cashReceived, change }) => {
+  const handlePaymentConfirm = async ({ method, cashReceived, change, paymentReference }) => {
     setSubmittingOrder(true);
     setOrderError('');
 
@@ -254,6 +254,7 @@ export default function Cashier() {
           table_number: orderType === 'Dine-In' && selectedTable !== 'Tanpa Meja' ? selectedTable : null,
           seats: orderType === 'Dine-In' ? seatCount : null,
           payment_method: method,
+          payment_reference: method === 'qris' ? (paymentReference || null) : null,
           items: cartItems.map((item) => ({
             id: item.id,
             quantity: item.quantity,
@@ -427,6 +428,7 @@ export default function Cashier() {
         <PaymentModal
           isOpen={isPaymentModalOpen}
           total={total}
+          items={cartItems}
           submitting={submittingOrder}
           error={orderError}
           onClose={() => {

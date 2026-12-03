@@ -21,10 +21,11 @@
   border-radius: 18px;
   width: 100%;
   max-width: 440px;
+  max-height: 92vh;
+  overflow-y: auto;
   box-shadow: 0 12px 48px rgba(30, 18, 10, 0.22);
   display: flex;
   flex-direction: column;
-  overflow: hidden;
 }
 
 /* ── Header ──────────────────────────────────────────────── */
@@ -131,7 +132,7 @@
 
 /* ── Tab Content Area ────────────────────────────────────── */
 .payment-tab-content {
-  padding: 20px 24px;
+  padding: 18px 24px;
   min-height: 200px;
 }
 
@@ -140,26 +141,190 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 16px;
+  gap: 12px;
 }
 
-.qris-code-wrapper {
+.qris-header-bar {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.qris-merchant-name {
+  display: block;
+  font-size: 13px;
+  color: #1e120a;
+}
+
+.qris-merchant-city {
+  display: block;
+  font-size: 11px;
+  color: #8a7568;
+}
+
+.qris-mode-badge {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px 9px;
+  border-radius: 99px;
+  white-space: nowrap;
+}
+
+.qris-mode-badge.merchant {
+  background: #d1fae5;
+  color: #065f46;
+}
+
+.qris-mode-badge.sandbox {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.qris-code-wrap {
+  position: relative;
+  width: 224px;
+  height: 224px;
   background: #ffffff;
   border: 1.5px solid #e8ddd4;
   border-radius: 12px;
-  padding: 18px;
+  padding: 12px;
   display: flex;
   align-items: center;
   justify-content: center;
+  box-sizing: border-box;
+}
+
+.qris-code-img {
+  width: 200px;
+  height: 200px;
+  display: block;
+  object-fit: contain;
+}
+
+.qris-code-img.expired {
+  opacity: 0.2;
+}
+
+.qris-state-box {
+  text-align: center;
+  font-size: 12.5px;
+  color: #7a6355;
+  padding: 12px;
+}
+
+.qris-state-error {
+  color: #b91c1c;
+}
+
+.qris-state-error p {
+  margin: 0 0 10px;
+}
+
+.qris-expired-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(255, 255, 255, 0.88);
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #b91c1c;
+}
+
+.qris-refresh-btn {
+  background: #3b2519;
+  color: #ffffff;
+  border: none;
+  border-radius: 7px;
+  padding: 7px 14px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.qris-meta-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+  color: #6f5a4d;
+  flex-wrap: wrap;
+}
+
+.qris-ref-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+}
+
+.qris-timer-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.qris-timer {
+  font-weight: 700;
+  color: #1f6e3d;
+}
+
+.qris-timer.warning {
+  color: #b91c1c;
+}
+
+.qris-refresh-link {
+  background: none;
+  border: none;
+  padding: 0;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #6f4e37;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.qris-ref-group {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.qris-ref-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #4a3427;
+}
+
+.qris-ref-input {
+  width: 100%;
+  padding: 8px 11px;
+  border: 1px solid #d6c9bc;
+  border-radius: 8px;
+  background: #faf7f2;
+  font-size: 12.5px;
+  color: #1e120a;
+  box-sizing: border-box;
+  outline: none;
+}
+
+.qris-ref-input:focus {
+  border-color: #3b2519;
 }
 
 .qris-hint {
   font-size: 11.5px;
-  color: #9c8070;
+  color: #8a7365;
   text-align: center;
   margin: 0;
-  line-height: 1.5;
-  max-width: 260px;
+  line-height: 1.45;
 }
 
 /* ── Cash / Tunai Section ────────────────────────────────── */
