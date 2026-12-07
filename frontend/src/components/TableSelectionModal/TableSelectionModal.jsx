@@ -1,40 +1,55 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { apiFetch } from '../../lib/api';
 import './TableSelectionModal.css';
 
 export default function TableSelectionModal({ isOpen, onClose, onConfirmTable }) {
   const [tablesData, setTablesData] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [clearingId, setClearingId] = useState(null);
   const [error, setError] = useState('');
 
-  useEffect(() => {
-    if (!isOpen) return;
-
-    let cancelled = false;
-
+  const fetchTables = useCallback(() => {
+    setLoading(true);
     apiFetch('/api/tables')
       .then((response) => response.json())
       .then((payload) => {
-        if (!cancelled) {
-          setTablesData(Array.isArray(payload.data) ? payload.data : []);
-          setError('');
-        }
+        setTablesData(Array.isArray(payload.data) ? payload.data : []);
+        setError('');
       })
       .catch((requestError) => {
-        if (!cancelled) {
-          setError(requestError.message || 'Gagal memuat status meja.');
-        }
+        setError(requestError.message || 'Gagal memuat status meja.');
       })
       .finally(() => {
-        if (!cancelled) {
-          setLoading(false);
-        }
+        setLoading(false);
       });
+  }, []);
 
-    return () => {
-      cancelled = true;
-    };
-  }, [isOpen]);
+  useEffect(() => {
+    if (!isOpen) return;
+    fetchTables();
+  }, [isOpen, fetchTables]);
+
+  const handleClearTable = async (table) => {
+    const confirmed = window.confirm(`Tandai ${table.name} sudah selesai dan kosongkan meja?`);
+    if (!confirmed) return;
+
+    setClearingId(table.id);
+    setError('');
+    try {
+      const response = await apiFetch(`/api/tables/${table.id}/clear`, {
+        method: 'POST',
+      });
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.message || 'Gagal mengosongkan meja.');
+      }
+      fetchTables();
+    } catch (err) {
+      setError(err.message || 'Terjadi kesalahan saat mengosongkan meja.');
+    } finally {
+      setClearingId(null);
+    }
+  };
 
   if (!isOpen) return null;
 
@@ -45,32 +60,47 @@ export default function TableSelectionModal({ isOpen, onClose, onConfirmTable })
           <h2 className="table-modal-title">Denah Visual Meja</h2>
           <button type="button" className="table-modal-close-btn" onClick={onClose}>×</button>
         </div>
-        <p className="table-modal-subtitle">Pilih nomor meja untuk pemesanan Dine-In.</p>
+        <p className="table-modal-subtitle">
+          Klik meja hijau untuk pesanan baru, atau klik meja merah untuk mengosongkannya.
+        </p>
+
+        {error && (
+          <p role="alert" style={{ marginBottom: '12px', fontSize: '12px', textAlign: 'center', color: '#b91c1c' }}>
+            {error}
+          </p>
+        )}
 
         {loading ? (
           <p role="status" style={{ padding: '20px', textAlign: 'center', color: '#7a6d64' }}>
             Memuat ketersediaan meja...
           </p>
-        ) : error ? (
-          <p role="alert" style={{ padding: '16px', textAlign: 'center', color: '#b91c1c' }}>
-            {error}
-          </p>
         ) : (
           <div className="table-grid">
             {tablesData.map((table) => {
               const isAvailable = Boolean(table.available);
+              const isClearing = clearingId === table.id;
               return (
                 <button
                   key={table.code || table.id}
                   type="button"
                   className={`table-card ${isAvailable ? 'available' : 'occupied'}`}
-                  disabled={!isAvailable}
-                  onClick={() => onConfirmTable(table.name, 'Dine-In', table.capacity)}
+                  disabled={isClearing}
+                  onClick={() => {
+                    if (isAvailable) {
+                      onConfirmTable(table.name, 'Dine-In', table.capacity);
+                    } else {
+                      handleClearTable(table);
+                    }
+                  }}
                 >
                   <div className="table-card-icon">▦</div>
                   <span className="table-card-name">{table.name}</span>
                   <span className="table-card-status">
-                    {isAvailable ? `Kosong (${table.capacity} Kursi)` : 'Terisi'}
+                    {isClearing
+                      ? 'Mengosongkan...'
+                      : isAvailable
+                        ? `Kosong (${table.capacity} Kursi)`
+                        : 'Terisi • Kosongkan'}
                   </span>
                 </button>
               );

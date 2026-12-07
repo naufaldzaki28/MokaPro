@@ -1,14 +1,25 @@
 /* ============================================================
-   Welcome Page Styling
-   Source of Truth: Figma screenshot (media_1793106624811_9b214b07.png)
+   Welcome Page Styling — Dark Roastery Theme
    ============================================================ */
 
 .welcome-page {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  background-color: #faf7f2;
-  color: #1f1a17;
+  position: relative;
+  background-color: #160e0a;
+  background-image:
+    linear-gradient(
+      115deg,
+      rgba(20, 12, 8, 0.92) 0%,
+      rgba(24, 15, 10, 0.82) 52%,
+      rgba(20, 12, 8, 0.76) 100%
+    ),
+    var(--welcome-bg-image);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  color: #f7f1ea;
   box-sizing: border-box;
 }
 
@@ -18,13 +29,13 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 32px 0;
+  padding: 40px 0;
   box-sizing: border-box;
 }
 
 .welcome-container {
   width: 100%;
-  max-width: 1160px;
+  max-width: 1200px;
   margin: 0 auto;
   padding: 0 48px;
   box-sizing: border-box;
@@ -32,8 +43,8 @@
 
 .welcome-hero-grid {
   display: grid;
-  grid-template-columns: 1.15fr 0.95fr;
-  gap: 48px;
+  grid-template-columns: 1.1fr 0.9fr;
+  gap: 56px;
   align-items: center;
 }
 
@@ -47,55 +58,57 @@
 }
 
 .welcome-eyebrow {
-  font-size: 12px;
-  font-weight: 600;
-  color: #bd733d;
-  letter-spacing: 0.2px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #e39d5b;
+  letter-spacing: 0.5px;
   margin: 0 0 14px 0;
 }
 
 .welcome-heading {
-  font-size: 46px;
+  font-size: 50px;
   font-weight: 800;
   line-height: 1.12;
-  color: #261a15;
-  margin: 0 0 16px 0;
-  letter-spacing: -1px;
+  color: #fdf8f3;
+  margin: 0 0 18px 0;
+  letter-spacing: -1.2px;
+  text-shadow: 0 2px 16px rgba(0, 0, 0, 0.35);
 }
 
 .welcome-brand-highlight {
-  color: #bd733d;
+  color: #e39d5b;
 }
 
 .welcome-description {
-  font-size: 15px;
-  line-height: 1.5;
-  color: #7a6d64;
-  margin: 0 0 28px 0;
-  max-width: 440px;
+  font-size: 15.5px;
+  line-height: 1.65;
+  color: #cbbcb0;
+  margin: 0 0 32px 0;
+  max-width: 470px;
 }
 
 /* CTA Button */
 .welcome-cta-btn {
-  background-color: #3b2519;
-  color: #ffffff;
+  background-color: #d98a43;
+  color: #1c110b;
   border: none;
-  border-radius: 8px;
-  padding: 10px 20px;
-  font-size: 14px;
-  font-weight: 600;
+  border-radius: 10px;
+  padding: 13px 26px;
+  font-size: 14.5px;
+  font-weight: 700;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   cursor: pointer;
-  box-shadow: 0 2px 4px rgba(59, 37, 25, 0.16);
-  transition: background-color 0.18s ease, transform 0.12s ease;
+  box-shadow: 0 8px 24px rgba(217, 138, 67, 0.28);
+  transition: background-color 0.18s ease, transform 0.14s ease, box-shadow 0.18s ease;
   user-select: none;
 }
 
 .welcome-cta-btn:hover {
-  background-color: #4f3323;
+  background-color: #e89a52;
   transform: translateY(-1px);
+  box-shadow: 0 10px 28px rgba(217, 138, 67, 0.38);
 }
 
 .welcome-cta-btn:active {
@@ -110,7 +123,7 @@
 }
 
 .welcome-cta-btn:hover .welcome-cta-arrow {
-  transform: translateX(2px);
+  transform: translateX(3px);
 }
 
 /* Badges Row */
@@ -118,61 +131,64 @@
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
-  margin-top: 36px;
+  margin-top: 38px;
 }
 
 .welcome-badge {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 14px;
-  border: 1px solid #e5ded6;
+  padding: 7px 14px;
+  border: 1px solid rgba(255, 232, 210, 0.14);
   border-radius: 9999px;
-  background-color: transparent;
+  background-color: rgba(34, 21, 15, 0.72);
+  backdrop-filter: blur(8px);
   font-size: 12px;
   font-weight: 500;
-  color: #6e625a;
+  color: #e2d5c9;
   white-space: nowrap;
   user-select: none;
 }
 
 .welcome-badge .badge-check-icon {
-  color: #8c7f76;
+  color: #e39d5b;
   flex-shrink: 0;
 }
 
 /* ============================================================
-   Right Column: Preview Card with Double Frame
+   Right Column: Dark Glass Preview Card
    ============================================================ */
 .welcome-right-col {
   display: flex;
-  justify-content: center;
+  justify-content: flex-end;
   width: 100%;
 }
 
 .welcome-card-outer {
   width: 100%;
-  max-width: 420px;
-  border: 1px solid #e7ded4;
-  border-radius: 28px;
-  padding: 18px;
+  max-width: 450px;
+  border: 1px solid rgba(255, 232, 210, 0.14);
+  border-radius: 24px;
+  padding: 12px;
   box-sizing: border-box;
-  background-color: transparent;
+  background-color: rgba(28, 17, 12, 0.62);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 20px 44px rgba(0, 0, 0, 0.45);
 }
 
 .welcome-card-inner {
-  background-color: #ffffff;
-  border: 1px solid #ede5dc;
+  background-color: #231610;
+  border: 1px solid rgba(255, 232, 210, 0.1);
   border-radius: 16px;
   overflow: hidden;
-  box-shadow: 0 4px 18px rgba(59, 37, 25, 0.05);
   box-sizing: border-box;
 }
 
 /* Card Header Strip */
 .card-header-bar {
-  background-color: #3b2519;
-  padding: 8px 16px;
+  background-color: #180e0a;
+  border-bottom: 1px solid rgba(255, 232, 210, 0.08);
+  padding: 11px 18px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -182,96 +198,191 @@
 .card-header-brand {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
 
-.card-header-icon-box {
-  display: flex;
-  align-items: center;
-  justify-content: center;
+.card-live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background-color: #34d399;
+  box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.22);
 }
 
 .card-header-title {
-  color: #ffffff;
+  color: #f7f1ea;
   font-size: 12px;
-  font-weight: 700;
-  letter-spacing: -0.2px;
+  font-weight: 600;
+  letter-spacing: 0.1px;
 }
 
 .card-header-tagline {
-  color: #dfb98d;
-  font-size: 10.5px;
+  color: #e39d5b;
+  font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.2px;
 }
 
 /* Card Body */
 .card-body {
-  padding: 18px 20px 16px 20px;
+  padding: 22px 22px 20px 22px;
   box-sizing: border-box;
+}
+
+.card-text-fade {
+  min-height: 106px;
+  animation: fadeSlideText 0.45s ease;
+}
+
+@keyframes fadeSlideText {
+  from {
+    opacity: 0.35;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .card-eyebrow {
   display: block;
   font-size: 10.5px;
   font-weight: 700;
-  color: #bd733d;
-  letter-spacing: 0.5px;
+  color: #e39d5b;
+  letter-spacing: 0.6px;
   text-transform: uppercase;
   margin-bottom: 6px;
 }
 
 .card-title {
-  font-size: 18px;
+  font-size: 19px;
   font-weight: 800;
-  color: #261a15;
-  line-height: 1.25;
-  letter-spacing: -0.2px;
-  margin: 0 0 6px 0;
+  color: #fdf8f3;
+  line-height: 1.28;
+  letter-spacing: -0.3px;
+  margin: 0 0 8px 0;
 }
 
 .card-subtitle {
-  font-size: 12px;
-  color: #7a6d64;
-  line-height: 1.45;
-  margin: 0 0 14px 0;
+  font-size: 12.5px;
+  color: #b5a599;
+  line-height: 1.5;
+  margin: 0 0 16px 0;
 }
 
+/* Carousel Container */
 .card-image-wrap {
   width: 100%;
-  border-radius: 10px;
+  aspect-ratio: 16 / 9;
+  border-radius: 12px;
   overflow: hidden;
-  margin-bottom: 12px;
-  background-color: #f0ebe4;
-  line-height: 0;
+  margin-bottom: 16px;
+  background-color: #180e0a;
+  border: 1px solid rgba(255, 232, 210, 0.1);
+  position: relative;
+}
+
+.card-carousel-track {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  transition: transform 0.65s cubic-bezier(0.25, 0.8, 0.25, 1);
+}
+
+.card-carousel-slide {
+  flex: 0 0 100%;
+  width: 100%;
+  height: 100%;
 }
 
 .card-image {
   width: 100%;
-  height: auto;
+  height: 100%;
   display: block;
   object-fit: cover;
+  object-position: center;
 }
 
-.card-footer-note {
-  font-size: 11.5px;
-  color: #8a7c73;
-  line-height: 1.4;
-  margin: 0;
+/* Carousel Dots */
+.card-carousel-dots {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 9999px;
+  background-color: rgba(18, 10, 7, 0.65);
+  backdrop-filter: blur(6px);
+}
+
+.carousel-dot {
+  width: 6px;
+  height: 6px;
+  padding: 0;
+  border: none;
+  border-radius: 9999px;
+  background-color: rgba(255, 255, 255, 0.45);
+  cursor: pointer;
+  transition: width 0.25s ease, background-color 0.25s ease;
+}
+
+.carousel-dot.active {
+  width: 18px;
+  background-color: #e39d5b;
+}
+
+/* Bottom mini metrics inside card */
+.card-metrics-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background-color: #1a100b;
+  border: 1px solid rgba(255, 232, 210, 0.09);
+  border-radius: 10px;
+  padding: 10px 14px;
+}
+
+.card-metric-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.metric-label {
+  font-size: 10.5px;
+  color: #9e8e82;
+  font-weight: 500;
+}
+
+.metric-value {
+  font-size: 12.5px;
+  color: #f7f1ea;
+  font-weight: 700;
+}
+
+.card-metric-divider {
+  width: 1px;
+  height: 26px;
+  background-color: rgba(255, 232, 210, 0.12);
 }
 
 /* ============================================================
-   Footer Bar
+   Footer Bar — Dark
    ============================================================ */
 .welcome-footer {
-  background-color: #fffdf9;
-  border-top: 1px solid #ece4d9;
-  padding: 12px 0;
+  background-color: rgba(20, 12, 8, 0.88);
+  backdrop-filter: blur(10px);
+  border-top: 1px solid rgba(255, 232, 210, 0.1);
+  padding: 13px 0;
   box-sizing: border-box;
 }
 
 .welcome-footer-container {
-  max-width: 1160px;
+  max-width: 1200px;
   margin: 0 auto;
   padding: 0 48px;
   display: flex;
@@ -282,7 +393,7 @@
 }
 
 .welcome-footer-copy {
-  color: #8a7c73;
+  color: #9e8e82;
   margin: 0;
 }
 
@@ -296,25 +407,27 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: #2e7d5e;
-  font-weight: 500;
+  color: #4ade80;
+  font-weight: 600;
 }
 
 .status-dot {
-  width: 6.5px;
-  height: 6.5px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
-  background-color: #27a876;
+  background-color: #22c55e;
+  box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.2);
   display: inline-block;
 }
 
 .status-separator {
-  color: #c4b9ae;
+  color: rgba(255, 232, 210, 0.25);
   user-select: none;
 }
 
 .terminal-id {
-  color: #8a7c73;
+  color: #b5a599;
+  font-weight: 500;
 }
 
 /* ============================================================
@@ -324,6 +437,14 @@
   .welcome-hero-grid {
     grid-template-columns: 1fr;
     gap: 36px;
+  }
+
+  .welcome-right-col {
+    justify-content: flex-start;
+  }
+
+  .welcome-card-outer {
+    max-width: 100%;
   }
 
   .welcome-container {

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import DashboardNavbar from '../../components/DashboardNavbar/DashboardNavbar';
 import ProductGrid from '../../components/ProductGrid/ProductGrid';
 import Cart from '../../components/Cart/Cart';
@@ -16,6 +17,8 @@ import matchaImg from '../../assets/product-matcha.png';
 import v60Img from '../../assets/product-v60.png';
 import croissantImg from '../../assets/product-croissant.png';
 import './Cashier.css';
+
+const HELD_ORDERS_STORAGE_KEY = 'mokapro_held_orders_v1';
 
 function resolveProductImage(name = '') {
   const lower = name.toLowerCase();
@@ -50,13 +53,30 @@ function buildCartKey(productId, notes = '') {
   return `${productId}::${notes || ''}`;
 }
 
+function loadStoredHeldOrders() {
+  try {
+    const raw = localStorage.getItem(HELD_ORDERS_STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
 export default function Cashier() {
-  const { user } = useAuth();
+  const { user, role } = useAuth();
+  const navigate = useNavigate();
+
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState(['Semua']);
   const [taxRate, setTaxRate] = useState(0.1);
   const [loadingCatalog, setLoadingCatalog] = useState(true);
   const [catalogError, setCatalogError] = useState('');
+
+  // Status Shift Kasir
+  const [activeShift, setActiveShift] = useState(null);
+  const [loadingShift, setLoadingShift] = useState(true);
+  const requiresShift = role === 'cashier';
 
   const [selectedCategory, setSelectedCategory] = useState('Semua');
   const [searchQuery, setSearchQuery] = useState('');
@@ -65,6 +85,10 @@ export default function Cashier() {
   const [orderType, setOrderType] = useState('Dine-In');
   const [selectedTable, setSelectedTable] = useState('Tanpa Meja');
   const [seatCount, setSeatCount] = useState(1);
+
+  // Hold Order / Open Bill State
+  const [heldOrders, setHeldOrders] = useState(() => loadStoredHeldOrders());
+  const [showHeldDrawer, setShowHeldDrawer] = useState(false);
 
   const [isCustomizeModalOpen, setIsCustomizeModalOpen] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState(null);
@@ -77,6 +101,42 @@ export default function Cashier() {
   const [submittingOrder, setSubmittingOrder] = useState(false);
   const [orderError, setOrderError] = useState('');
   const [orderFeedback, setOrderFeedback] = useState('');
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(HELD_ORDERS_STORAGE_KEY, JSON.stringify(heldOrders));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [heldOrders]);
+
+  // Cek status shift aktif kasir
+  useEffect(() => {
+    let cancelled = false;
+    setLoadingShift(true);
+
+    apiFetch('/api/shifts/current')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((payload) => {
+        if (!cancelled) {
+          setActiveShift(payload?.data || null);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setActiveShift(null);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setLoadingShift(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const fetchCatalogData = useCallback(async () => {
     const [productsResponse, categoriesResponse, configResponse] = await Promise.all([
@@ -164,6 +224,8 @@ export default function Cashier() {
   const tax = Math.round(subtotal * taxRate * 100) / 100;
   const total = Math.round((subtotal + tax) * 100) / 100;
 
+  const isShiftBlocked = requiresShift && !loadingShift && !activeShift;
+
   const handleOpenCustomize = (product) => {
     setSelectedProduct(product);
     setIsCustomizeModalOpen(true);
@@ -204,8 +266,70 @@ export default function Cashier() {
 
   const handleResetCart = () => setCartItems([]);
 
+  const handleHoldOrder = () => {
+    if (cartItems.length === 0) {
+      setOrderFeedback('Keranjang masih kosong, tidak ada pesanan untuk ditahan.');
+      return;
+    }
+
+    const timeLabel = new Date().toLocaleTimeString('id-ID', {
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+
+    const title = selectedTable !== 'Tanpa Meja'
+      ? `${selectedTable} (${seatCount} Kursi)`
+      : `${orderType} · Pukul ${timeLabel}`;
+
+    const newHeld = {
+      id: `HOLD-${Date.now()}`,
+      label: title,
+      orderType,
+      selectedTable,
+      seatCount,
+      items: cartItems,
+      total,
+      heldAt: timeLabel,
+    };
+
+    setHeldOrders((prev) => [newHeld, ...prev]);
+    setCartItems([]);
+    setSelectedTable('Tanpa Meja');
+    setOrderType('Dine-In');
+    setSeatCount(1);
+    setOrderFeedback(`Pesanan "${title}" disimpan ke daftar Tahan Pesanan.`);
+  };
+
+  const handleResumeHeldOrder = (held) => {
+    if (cartItems.length > 0) {
+      const ok = window.confirm(
+        'Keranjang saat ini masih berisi pesanan. Ganti dengan pesanan yang ditahan?',
+      );
+      if (!ok) return;
+    }
+
+    setCartItems(held.items || []);
+    setOrderType(held.orderType || 'Dine-In');
+    setSelectedTable(held.selectedTable || 'Tanpa Meja');
+    setSeatCount(held.seatCount || 1);
+    setHeldOrders((prev) => prev.filter((item) => item.id !== held.id));
+    setShowHeldDrawer(false);
+    setOrderFeedback(`Pesanan "${held.label}" dimuat kembali ke keranjang.`);
+  };
+
+  const handleDeleteHeldOrder = (heldId) => {
+    setHeldOrders((prev) => prev.filter((item) => item.id !== heldId));
+  };
+
   const handleCheckout = () => {
     if (cartItems.length === 0) return;
+
+    if (isShiftBlocked) {
+      setOrderFeedback('Shift kasir belum dibuka. Silakan buka shift terlebih dahulu sebelum memproses transaksi.');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
     setOrderError('');
 
     if (orderType === 'Takeaway') {
@@ -249,6 +373,7 @@ export default function Cashier() {
     try {
       const response = await apiFetch('/api/orders', {
         method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           type: orderType,
           table_number: orderType === 'Dine-In' && selectedTable !== 'Tanpa Meja' ? selectedTable : null,
@@ -266,7 +391,15 @@ export default function Cashier() {
         }),
       });
 
-      const payload = await response.json();
+      const payload = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        const firstValidationError = payload.errors
+          ? Object.values(payload.errors).flat()[0]
+          : null;
+        throw new Error(firstValidationError || payload.message || 'Gagal memproses pembayaran.');
+      }
+
       const createdOrder = payload?.data || null;
       const orderNumber = createdOrder?.order_number || '-';
 
@@ -292,10 +425,6 @@ export default function Cashier() {
     }
   };
 
-  const handleHoldOrder = () => {
-    setOrderFeedback('Fitur tahan pesanan sementara tersedia pada sesi aktif.');
-  };
-
   return (
     <div className="cashier-page">
       <DashboardNavbar storeName="Cabang Utama Toko" />
@@ -303,19 +432,50 @@ export default function Cashier() {
       <main className="cashier-main">
         <div className="cashier-container">
           <section className="cashier-products-section">
-            {orderFeedback && (
+            {isShiftBlocked && (
               <div
-                role="status"
+                role="alert"
                 style={{
-                  marginBottom: '12px',
-                  padding: '10px 14px',
-                  borderRadius: '10px',
-                  backgroundColor: '#eef8f0',
-                  color: '#1f6e3d',
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '12px',
+                  padding: '12px 16px',
+                  marginBottom: '14px',
+                  borderRadius: '12px',
+                  backgroundColor: '#fef2f2',
+                  border: '1px solid #fecaca',
+                  color: '#991b1b',
                   fontSize: '13px',
-                  fontWeight: 500,
                 }}
               >
+                <div>
+                  <strong>Shift Kasir Belum Dibuka!</strong>{' '}
+                  <span>Anda harus membuka shift dan mencatat modal awal sebelum melakukan transaksi.</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => navigate('/cashier/shift')}
+                  style={{
+                    backgroundColor: '#b91c1c',
+                    color: '#ffffff',
+                    border: 'none',
+                    borderRadius: '8px',
+                    padding: '8px 14px',
+                    fontSize: '12.5px',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  Buka Shift Sekarang →
+                </button>
+              </div>
+            )}
+
+            {orderFeedback && (
+              <div className="cashier-feedback-banner" role="status">
                 {orderFeedback}
               </div>
             )}
@@ -332,6 +492,16 @@ export default function Cashier() {
               </div>
 
               <div className="cashier-order-options">
+                {heldOrders.length > 0 && (
+                  <button
+                    type="button"
+                    className={`cashier-option-btn held-orders-btn ${showHeldDrawer ? 'active' : ''}`}
+                    onClick={() => setShowHeldDrawer((prev) => !prev)}
+                  >
+                    <span>Ditahan ({heldOrders.length})</span>
+                  </button>
+                )}
+
                 <button type="button" className="cashier-option-btn table-select-btn" onClick={() => setIsTableModalOpen(true)}>
                   <svg className="option-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2">
                     <rect x="3" y="3" width="7" height="7" /><rect x="14" y="3" width="7" height="7" /><rect x="14" y="14" width="7" height="7" /><rect x="3" y="14" width="7" height="7" />
@@ -349,6 +519,49 @@ export default function Cashier() {
               </div>
             </div>
 
+            {/* Panel Daftar Pesanan Ditahan (Open Bill) */}
+            {showHeldDrawer && heldOrders.length > 0 && (
+              <div className="held-orders-drawer">
+                <div className="held-orders-drawer-header">
+                  <strong>Daftar Pesanan Ditahan ({heldOrders.length})</strong>
+                  <button type="button" className="held-drawer-close" onClick={() => setShowHeldDrawer(false)}>
+                    Tutup
+                  </button>
+                </div>
+                <div className="held-orders-list">
+                  {heldOrders.map((held) => {
+                    const totalQty = (held.items || []).reduce((sum, i) => sum + (i.quantity || 0), 0);
+                    return (
+                      <div key={held.id} className="held-order-card">
+                        <div className="held-order-info">
+                          <strong>{held.label}</strong>
+                          <span>
+                            {totalQty} item · Rp {Number(held.total || 0).toLocaleString('id-ID')} · Disimpan {held.heldAt}
+                          </span>
+                        </div>
+                        <div className="held-order-actions">
+                          <button
+                            type="button"
+                            className="held-btn-resume"
+                            onClick={() => handleResumeHeldOrder(held)}
+                          >
+                            Lanjutkan
+                          </button>
+                          <button
+                            type="button"
+                            className="held-btn-delete"
+                            onClick={() => handleDeleteHeldOrder(held.id)}
+                          >
+                            Hapus
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
             <div className="cashier-categories-bar" role="tablist">
               {categories.map((cat) => (
                 <button
@@ -364,13 +577,13 @@ export default function Cashier() {
 
             <div className="cashier-grid-wrap">
               {loadingCatalog ? (
-                <p role="status" style={{ padding: '24px', textAlign: 'center', color: '#7a6d64' }}>
+                <p className="cashier-status-text" role="status">
                   Memuat katalog menu...
                 </p>
               ) : catalogError ? (
-                <div role="alert" style={{ padding: '24px', textAlign: 'center', color: '#b91c1c' }}>
+                <div className="cashier-error-box" role="alert">
                   <p>{catalogError}</p>
-                  <button type="button" className="cashier-option-btn" onClick={loadCatalog} style={{ marginTop: '8px' }}>
+                  <button type="button" className="cashier-option-btn table-select-btn" onClick={loadCatalog} style={{ marginTop: '8px' }}>
                     Muat Ulang
                   </button>
                 </div>
@@ -455,7 +668,7 @@ export default function Cashier() {
 
       <footer className="cashier-footer">
         <div className="cashier-footer-container">
-          <p className="cashier-footer-copy">© 2026 Moka Pro POS &amp; Roastery OS.</p>
+          <p className="cashier-footer-copy">© 2026 MokaPro POS &amp; Roastery OS.</p>
           <div className="cashier-footer-status">
             <div className="status-indicator"><span className="status-dot"></span><span className="status-text">Cloud Tersinkronisasi</span></div>
             <span className="status-separator">•</span>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../../auth/useAuth';
 import DashboardNavbar from '../../components/DashboardNavbar/DashboardNavbar';
 import { apiFetch } from '../../lib/api';
@@ -16,12 +16,23 @@ const ROLE_LABELS = {
   barista: 'Barista',
 };
 
+function getInitials(name) {
+  if (!name) return 'ST';
+  const parts = String(name).trim().split(/\s+/);
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+}
+
 export default function Employees() {
   const { user: currentUser } = useAuth();
   const [employees, setEmployees] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [feedback, setFeedback] = useState('');
+
+  // Search & Role filter state
+  const [searchQuery, setSearchQuery] = useState('');
+  const [roleFilter, setRoleFilter] = useState('Semua');
 
   // Create employee form state
   const [showCreateForm, setShowCreateForm] = useState(false);
@@ -247,253 +258,386 @@ export default function Employees() {
     }
   };
 
+  const activeCount = useMemo(
+    () => employees.filter((e) => e.active).length,
+    [employees],
+  );
+
+  const roleSummary = useMemo(() => {
+    let admin = 0;
+    let cashier = 0;
+    let barista = 0;
+    employees.forEach((e) => {
+      if (e.role === 'admin') admin += 1;
+      else if (e.role === 'barista') barista += 1;
+      else cashier += 1;
+    });
+    return { admin, cashier, barista };
+  }, [employees]);
+
+  const filteredEmployees = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return employees.filter((emp) => {
+      const matchRole = roleFilter === 'Semua' || emp.role === roleFilter;
+      const matchQuery =
+        !q ||
+        String(emp.name || '').toLowerCase().includes(q) ||
+        String(emp.email || '').toLowerCase().includes(q);
+      return matchRole && matchQuery;
+    });
+  }, [employees, roleFilter, searchQuery]);
+
   return (
     <div className="employees-page">
-      <DashboardNavbar />
+      <DashboardNavbar storeName="Cabang Utama Toko" />
+
       <main className="employees-main">
-        <div className="employees-header">
-          <div>
-            <h1 className="employees-title">Kelola Akun &amp; PIN Karyawan</h1>
-            <p className="employees-subtitle">
-              Tambah akun baru, atur peran operasional, aktif/nonaktifkan akses, dan reset PIN karyawan.
-            </p>
+        <div className="employees-container">
+          {/* Header */}
+          <div className="employees-header">
+            <div>
+              <h1 className="employees-title">Kelola Akun &amp; PIN Karyawan</h1>
+              <p className="employees-subtitle">
+                Atur hak akses operasional staf kasir, barista, pengelola, dan reset kode PIN login.
+              </p>
+            </div>
+            <button
+              type="button"
+              className="emp-btn-primary"
+              onClick={() => {
+                setShowCreateForm((prev) => !prev);
+                setError('');
+                setFeedback('');
+              }}
+            >
+              {showCreateForm ? 'Tutup Form' : '+ Tambah Karyawan'}
+            </button>
           </div>
-          <button
-            type="button"
-            className="emp-btn-primary"
-            onClick={() => {
-              setShowCreateForm((prev) => !prev);
-              setError('');
-              setFeedback('');
-            }}
-          >
-            {showCreateForm ? 'Tutup Form' : '+ Tambah Karyawan'}
-          </button>
-        </div>
 
-        {error && (
-          <div role="alert" className="emp-banner emp-banner-error">
-            {error}
+          {/* 3 Summary KPI Cards */}
+          <div className="emp-kpi-grid">
+            <div className="emp-kpi-card">
+              <span className="emp-kpi-label">Karyawan Aktif</span>
+              <strong className="emp-kpi-val good">{loading ? '...' : `${activeCount} Staf`}</strong>
+              <span className="emp-kpi-sub">Dari total {employees.length} akun terdaftar</span>
+            </div>
+
+            <div className="emp-kpi-card">
+              <span className="emp-kpi-label">Komposisi Peran Tim</span>
+              <strong className="emp-kpi-val accent">
+                {loading
+                  ? '...'
+                  : `${roleSummary.admin} Admin · ${roleSummary.cashier} Kasir · ${roleSummary.barista} Barista`}
+              </strong>
+              <span className="emp-kpi-sub">Distribusi akses modul sistem</span>
+            </div>
+
+            <div className="emp-kpi-card">
+              <span className="emp-kpi-label">Otentikasi Terminal</span>
+              <strong className="emp-kpi-val">PIN 6-Digit</strong>
+              <span className="emp-kpi-sub">Auto-lockout proteksi percobaan login</span>
+            </div>
           </div>
-        )}
 
-        {feedback && (
-          <div role="status" className="emp-banner emp-banner-success">
-            {feedback}
-          </div>
-        )}
-
-        {showCreateForm && (
-          <div className="employees-card" style={{ marginBottom: '20px' }}>
-            <h3 style={{ marginTop: 0, marginBottom: '14px', color: '#261a15' }}>Tambah Karyawan Baru</h3>
-            <form onSubmit={handleCreateEmployee} className="emp-create-grid">
-              <div>
-                <label className="emp-label" htmlFor="emp-name">Nama Karyawan</label>
-                <input
-                  id="emp-name"
-                  type="text"
-                  className="emp-input"
-                  value={createForm.name}
-                  onChange={(e) => setCreateForm({ ...createForm, name: e.target.value })}
-                  placeholder="Contoh: Kasir 02"
-                  required
-                />
-              </div>
-              <div>
-                <label className="emp-label" htmlFor="emp-email">Email (Opsional)</label>
-                <input
-                  id="emp-email"
-                  type="email"
-                  className="emp-input"
-                  value={createForm.email}
-                  onChange={(e) => setCreateForm({ ...createForm, email: e.target.value })}
-                  placeholder="Otomatis dibuat jika kosong"
-                />
-              </div>
-              <div>
-                <label className="emp-label" htmlFor="emp-role">Peran (Role)</label>
-                <select
-                  id="emp-role"
-                  className="emp-input"
-                  value={createForm.role}
-                  onChange={(e) => setCreateForm({ ...createForm, role: e.target.value })}
-                >
-                  {ROLE_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>{opt.label}</option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="emp-label" htmlFor="emp-pin">PIN (6 Digit Angka)</label>
-                <input
-                  id="emp-pin"
-                  type="password"
-                  inputMode="numeric"
-                  maxLength={6}
-                  className="emp-input"
-                  value={createForm.pin}
-                  onChange={(e) => setCreateForm({ ...createForm, pin: e.target.value.replace(/\D/g, '').slice(0, 6) })}
-                  placeholder="6 angka"
-                  required
-                />
-              </div>
-              <div>
-                <label className="emp-label" htmlFor="emp-active">Status</label>
-                <select
-                  id="emp-active"
-                  className="emp-input"
-                  value={createForm.active ? 'Aktif' : 'Nonaktif'}
-                  onChange={(e) => setCreateForm({ ...createForm, active: e.target.value === 'Aktif' })}
-                >
-                  <option value="Aktif">Aktif</option>
-                  <option value="Nonaktif">Nonaktif</option>
-                </select>
-              </div>
-              <div>
-                <button type="submit" className="emp-btn-save" disabled={creating} style={{ width: '100%' }}>
-                  {creating ? 'Menyimpan...' : 'Simpan Karyawan'}
-                </button>
-              </div>
-            </form>
-          </div>
-        )}
-
-        <div className="employees-card">
-          {loading ? (
-            <p role="status" style={{ padding: '24px', textAlign: 'center', color: '#7a6d64' }}>
-              Memuat daftar karyawan...
-            </p>
-          ) : employees.length === 0 ? (
-            <p style={{ padding: '24px', textAlign: 'center', color: '#7a6d64' }}>
-              Belum ada akun karyawan terdaftar.
-            </p>
-          ) : (
-            <table className="employees-table">
-              <thead>
-                <tr>
-                  <th>Karyawan</th>
-                  <th>Role</th>
-                  <th>Status</th>
-                  <th>Aksi</th>
-                </tr>
-              </thead>
-              <tbody>
-                {employees.map((emp) => {
-                  const isSelf = currentUser?.id === emp.id;
-
-                  return (
-                    <tr key={emp.id}>
-                      {editingId === emp.id ? (
-                        <>
-                          <td>
-                            <input
-                              type="text"
-                              className="emp-input"
-                              value={editForm.name}
-                              onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
-                            />
-                          </td>
-                          <td>
-                            <select
-                              className="emp-input"
-                              value={editForm.role}
-                              disabled={isSelf}
-                              onChange={(e) => setEditForm({ ...editForm, role: e.target.value })}
-                            >
-                              {ROLE_OPTIONS.map((opt) => (
-                                <option key={opt.value} value={opt.value}>{opt.label}</option>
-                              ))}
-                            </select>
-                          </td>
-                          <td>
-                            <select
-                              className="emp-input"
-                              value={editForm.active ? 'Aktif' : 'Nonaktif'}
-                              disabled={isSelf}
-                              onChange={(e) => setEditForm({ ...editForm, active: e.target.value === 'Aktif' })}
-                            >
-                              <option value="Aktif">Aktif</option>
-                              <option value="Nonaktif">Nonaktif</option>
-                            </select>
-                          </td>
-                          <td>
-                            <div className="emp-actions-row">
-                              <button
-                                type="button"
-                                className="emp-btn-save"
-                                disabled={savingEdit}
-                                onClick={handleSaveEdit}
-                              >
-                                {savingEdit ? 'Menyimpan...' : 'Simpan'}
-                              </button>
-                              <button
-                                type="button"
-                                className="emp-btn-danger"
-                                disabled={savingEdit}
-                                onClick={() => setEditingId(null)}
-                              >
-                                Batal
-                              </button>
-                            </div>
-                          </td>
-                        </>
-                      ) : (
-                        <>
-                          <td>
-                            <strong>{emp.name}</strong>
-                            {isSelf && <span className="emp-self-tag">Anda</span>}
-                            <div className="emp-email-sub">{emp.email}</div>
-                          </td>
-                          <td>
-                            <span className={`emp-role-badge role-${emp.role || 'cashier'}`}>
-                              {ROLE_LABELS[emp.role] || emp.role || '-'}
-                            </span>
-                          </td>
-                          <td>
-                            <span className={`emp-status-badge ${emp.active ? 'active' : 'inactive'}`}>
-                              {emp.active ? 'Aktif' : 'Nonaktif'}
-                            </span>
-                          </td>
-                          <td>
-                            <div className="emp-actions-row">
-                              <button
-                                type="button"
-                                className="emp-btn-dark"
-                                onClick={() => handleStartEdit(emp)}
-                              >
-                                Edit
-                              </button>
-                              <button
-                                type="button"
-                                className="emp-btn-secondary"
-                                disabled={isSelf || togglingId === emp.id}
-                                title={isSelf ? 'Tidak dapat menonaktifkan akun sendiri' : ''}
-                                onClick={() => handleToggleActive(emp)}
-                              >
-                                {togglingId === emp.id
-                                  ? '...'
-                                  : (emp.active ? 'Nonaktifkan' : 'Aktifkan')}
-                              </button>
-                              <button
-                                type="button"
-                                className="emp-btn-secondary"
-                                onClick={() => handleOpenPinModal(emp)}
-                              >
-                                Reset PIN
-                              </button>
-                            </div>
-                          </td>
-                        </>
-                      )}
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+          {error && (
+            <div role="alert" className="emp-banner emp-banner-error">
+              {error}
+            </div>
           )}
+
+          {feedback && (
+            <div role="status" className="emp-banner emp-banner-success">
+              {feedback}
+            </div>
+          )}
+
+          {showCreateForm && (
+            <div className="emp-panel-card" style={{ marginBottom: '22px' }}>
+              <div className="emp-panel-header">
+                <div>
+                  <h3>Tambah Karyawan Baru</h3>
+                  <span className="emp-panel-sub">PIN 6 digit angka digunakan staf untuk masuk ke terminal POS</span>
+                </div>
+              </div>
+              <div className="emp-panel-body">
+                <form onSubmit={handleCreateEmployee} className="emp-create-grid">
+                  <div>
+                    <label className="emp-label" htmlFor="emp-name">Nama Karyawan</label>
+                    <input
+                      id="emp-name"
+                      type="text"
+                      className="emp-input"
+                      value={createForm.name}
+                      onChange={(e) => setCreateForm({ ...createForm, name: e.target.value })}
+                      placeholder="Contoh: Kasir 02"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="emp-label" htmlFor="emp-email">Email (Opsional)</label>
+                    <input
+                      id="emp-email"
+                      type="email"
+                      className="emp-input"
+                      value={createForm.email}
+                      onChange={(e) => setCreateForm({ ...createForm, email: e.target.value })}
+                      placeholder="Otomatis dibuat jika kosong"
+                    />
+                  </div>
+                  <div>
+                    <label className="emp-label" htmlFor="emp-role">Peran (Role)</label>
+                    <select
+                      id="emp-role"
+                      className="emp-input"
+                      value={createForm.role}
+                      onChange={(e) => setCreateForm({ ...createForm, role: e.target.value })}
+                    >
+                      {ROLE_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>{opt.label}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="emp-label" htmlFor="emp-pin">PIN (6 Digit Angka)</label>
+                    <input
+                      id="emp-pin"
+                      type="password"
+                      inputMode="numeric"
+                      maxLength={6}
+                      className="emp-input"
+                      value={createForm.pin}
+                      onChange={(e) => setCreateForm({ ...createForm, pin: e.target.value.replace(/\D/g, '').slice(0, 6) })}
+                      placeholder="6 angka"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="emp-label" htmlFor="emp-active">Status</label>
+                    <select
+                      id="emp-active"
+                      className="emp-input"
+                      value={createForm.active ? 'Aktif' : 'Nonaktif'}
+                      onChange={(e) => setCreateForm({ ...createForm, active: e.target.value === 'Aktif' })}
+                    >
+                      <option value="Aktif">Aktif</option>
+                      <option value="Nonaktif">Nonaktif</option>
+                    </select>
+                  </div>
+                  <div>
+                    <button type="submit" className="emp-btn-save" disabled={creating} style={{ width: '100%' }}>
+                      {creating ? 'Menyimpan...' : 'Simpan Karyawan'}
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          )}
+
+          {/* Main Staff Panel */}
+          <div className="emp-panel-card">
+            <div className="emp-panel-header">
+              <div>
+                <h3>Daftar Akun Karyawan</h3>
+                <span className="emp-panel-sub">Kelola peran akses, status aktif, atau atur ulang PIN login staf</span>
+              </div>
+              <span className="emp-panel-badge">{filteredEmployees.length} Akun</span>
+            </div>
+
+            <div className="emp-panel-body">
+              {/* Search & Role Filter Toolbar */}
+              <div className="emp-toolbar">
+                <input
+                  type="text"
+                  className="emp-search-input"
+                  placeholder="Cari nama atau email karyawan..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                />
+                <div className="emp-filter-pills">
+                  {[
+                    { value: 'Semua', label: 'Semua' },
+                    { value: 'admin', label: 'Admin' },
+                    { value: 'cashier', label: 'Kasir' },
+                    { value: 'barista', label: 'Barista' },
+                  ].map((item) => (
+                    <button
+                      key={item.value}
+                      type="button"
+                      className={`emp-filter-btn ${roleFilter === item.value ? 'active' : ''}`}
+                      onClick={() => setRoleFilter(item.value)}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {loading ? (
+                <p role="status" className="emp-empty-state">
+                  Memuat daftar karyawan...
+                </p>
+              ) : filteredEmployees.length === 0 ? (
+                <p className="emp-empty-state">
+                  {employees.length === 0
+                    ? 'Belum ada akun karyawan terdaftar.'
+                    : 'Tidak ada karyawan yang cocok dengan pencarian atau filter peran saat ini.'}
+                </p>
+              ) : (
+                <div className="table-scroll">
+                  <table className="employees-table">
+                    <thead>
+                      <tr>
+                        <th>Karyawan</th>
+                        <th>Role</th>
+                        <th>Status</th>
+                        <th>Aksi</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredEmployees.map((emp) => {
+                        const isSelf = currentUser?.id === emp.id;
+
+                        return (
+                          <tr key={emp.id}>
+                            {editingId === emp.id ? (
+                              <>
+                                <td>
+                                  <input
+                                    type="text"
+                                    className="emp-input"
+                                    value={editForm.name}
+                                    onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
+                                  />
+                                </td>
+                                <td>
+                                  <select
+                                    className="emp-input"
+                                    value={editForm.role}
+                                    disabled={isSelf}
+                                    onChange={(e) => setEditForm({ ...editForm, role: e.target.value })}
+                                  >
+                                    {ROLE_OPTIONS.map((opt) => (
+                                      <option key={opt.value} value={opt.value}>{opt.label}</option>
+                                    ))}
+                                  </select>
+                                </td>
+                                <td>
+                                  <select
+                                    className="emp-input"
+                                    value={editForm.active ? 'Aktif' : 'Nonaktif'}
+                                    disabled={isSelf}
+                                    onChange={(e) => setEditForm({ ...editForm, active: e.target.value === 'Aktif' })}
+                                  >
+                                    <option value="Aktif">Aktif</option>
+                                    <option value="Nonaktif">Nonaktif</option>
+                                  </select>
+                                </td>
+                                <td>
+                                  <div className="emp-actions-row">
+                                    <button
+                                      type="button"
+                                      className="emp-btn-save"
+                                      disabled={savingEdit}
+                                      onClick={handleSaveEdit}
+                                    >
+                                      {savingEdit ? 'Menyimpan...' : 'Simpan'}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className="emp-btn-danger"
+                                      disabled={savingEdit}
+                                      onClick={() => setEditingId(null)}
+                                    >
+                                      Batal
+                                    </button>
+                                  </div>
+                                </td>
+                              </>
+                            ) : (
+                              <>
+                                <td>
+                                  <div className="emp-profile-cell">
+                                    <div className={`emp-avatar role-${emp.role || 'cashier'}`}>
+                                      {getInitials(emp.name)}
+                                    </div>
+                                    <div>
+                                      <div className="emp-name-row">
+                                        <strong>{emp.name}</strong>
+                                        {isSelf && <span className="emp-self-tag">Anda</span>}
+                                      </div>
+                                      <div className="emp-email-sub">{emp.email}</div>
+                                    </div>
+                                  </div>
+                                </td>
+                                <td>
+                                  <span className={`emp-role-badge role-${emp.role || 'cashier'}`}>
+                                    {ROLE_LABELS[emp.role] || emp.role || '-'}
+                                  </span>
+                                </td>
+                                <td>
+                                  <span className={`emp-status-badge ${emp.active ? 'active' : 'inactive'}`}>
+                                    {emp.active ? 'Aktif' : 'Nonaktif'}
+                                  </span>
+                                </td>
+                                <td>
+                                  <div className="emp-actions-row">
+                                    <button
+                                      type="button"
+                                      className="emp-btn-dark"
+                                      onClick={() => handleStartEdit(emp)}
+                                    >
+                                      Edit
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className="emp-btn-secondary"
+                                      disabled={isSelf || togglingId === emp.id}
+                                      title={isSelf ? 'Tidak dapat menonaktifkan akun sendiri' : ''}
+                                      onClick={() => handleToggleActive(emp)}
+                                    >
+                                      {togglingId === emp.id
+                                        ? '...'
+                                        : (emp.active ? 'Nonaktifkan' : 'Aktifkan')}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className="emp-btn-secondary"
+                                      onClick={() => handleOpenPinModal(emp)}
+                                    >
+                                      Reset PIN
+                                    </button>
+                                  </div>
+                                </td>
+                              </>
+                            )}
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </div>
         </div>
       </main>
 
+      {/* Dark Espresso Footer */}
+      <footer className="emp-footer">
+        <div className="emp-footer-container">
+          <p className="emp-footer-copy">© 2026 MokaPro POS &amp; Roastery OS.</p>
+          <div className="emp-footer-status">
+            <div className="status-indicator">
+              <span className="status-dot"></span>
+              <span className="status-text">Cloud Tersinkronisasi</span>
+            </div>
+            <span className="status-separator">•</span>
+            <span className="terminal-id">Staff Access #01</span>
+          </div>
+        </div>
+      </footer>
+
+      {/* Reset PIN Modal */}
       {pinModalEmployee && (
         <div
           className="emp-modal-overlay"
@@ -504,10 +648,8 @@ export default function Employees() {
           <div className="emp-modal-card" onClick={(e) => e.stopPropagation()}>
             <div className="emp-modal-header">
               <div>
-                <h2 style={{ margin: 0, fontSize: '18px', color: '#261a15' }}>
-                  Reset PIN: {pinModalEmployee.name}
-                </h2>
-                <p style={{ margin: '4px 0 0', fontSize: '12px', color: '#7a6d64' }}>
+                <h3>Reset PIN: {pinModalEmployee.name}</h3>
+                <p>
                   PIN baru (6 digit angka) akan langsung aktif dan membuka lockout login jika terkunci.
                 </p>
               </div>
@@ -521,57 +663,59 @@ export default function Employees() {
               </button>
             </div>
 
-            <form onSubmit={handleResetPin} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              <div>
-                <label className="emp-label" htmlFor="reset-pin-input">PIN Baru (6 Digit Angka)</label>
-                <input
-                  id="reset-pin-input"
-                  type="password"
-                  inputMode="numeric"
-                  maxLength={6}
-                  className="emp-input"
-                  value={newPin}
-                  onChange={(e) => setNewPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                  placeholder="Masukkan 6 digit angka"
-                  required
-                  autoFocus
-                />
-              </div>
-              <div>
-                <label className="emp-label" htmlFor="confirm-pin-input">Konfirmasi PIN Baru</label>
-                <input
-                  id="confirm-pin-input"
-                  type="password"
-                  inputMode="numeric"
-                  maxLength={6}
-                  className="emp-input"
-                  value={confirmPin}
-                  onChange={(e) => setConfirmPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                  placeholder="Ulangi 6 digit angka"
-                  required
-                />
-              </div>
+            <div className="emp-modal-body">
+              <form onSubmit={handleResetPin} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+                <div>
+                  <label className="emp-label" htmlFor="reset-pin-input">PIN Baru (6 Digit Angka)</label>
+                  <input
+                    id="reset-pin-input"
+                    type="password"
+                    inputMode="numeric"
+                    maxLength={6}
+                    className="emp-input"
+                    value={newPin}
+                    onChange={(e) => setNewPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    placeholder="Masukkan 6 digit angka"
+                    required
+                    autoFocus
+                  />
+                </div>
+                <div>
+                  <label className="emp-label" htmlFor="confirm-pin-input">Konfirmasi PIN Baru</label>
+                  <input
+                    id="confirm-pin-input"
+                    type="password"
+                    inputMode="numeric"
+                    maxLength={6}
+                    className="emp-input"
+                    value={confirmPin}
+                    onChange={(e) => setConfirmPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    placeholder="Ulangi 6 digit angka"
+                    required
+                  />
+                </div>
 
-              {pinError && (
-                <p role="alert" style={{ margin: 0, color: '#b91c1c', fontSize: '13px' }}>
-                  {pinError}
-                </p>
-              )}
+                {pinError && (
+                  <p role="alert" style={{ margin: 0, color: '#b91c1c', fontSize: '13px', fontWeight: 600 }}>
+                    {pinError}
+                  </p>
+                )}
 
-              <div className="emp-actions-row" style={{ justifyContent: 'flex-end', marginTop: '6px' }}>
-                <button
-                  type="button"
-                  className="emp-btn-danger"
-                  disabled={resettingPin}
-                  onClick={() => setPinModalEmployee(null)}
-                >
-                  Batal
-                </button>
-                <button type="submit" className="emp-btn-save" disabled={resettingPin}>
-                  {resettingPin ? 'Menyimpan...' : 'Simpan PIN Baru'}
-                </button>
-              </div>
-            </form>
+                <div className="emp-actions-row" style={{ justifyContent: 'flex-end', marginTop: '4px' }}>
+                  <button
+                    type="button"
+                    className="emp-btn-danger"
+                    disabled={resettingPin}
+                    onClick={() => setPinModalEmployee(null)}
+                  >
+                    Batal
+                  </button>
+                  <button type="submit" className="emp-btn-save" disabled={resettingPin}>
+                    {resettingPin ? 'Menyimpan...' : 'Simpan PIN Baru'}
+                  </button>
+                </div>
+              </form>
+            </div>
           </div>
         </div>
       )}

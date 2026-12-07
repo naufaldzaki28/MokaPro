@@ -1,7 +1,41 @@
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import PublicNavbar from '../../components/PublicNavbar/PublicNavbar';
-import heroCoffeeImg from '../../assets/welcome-hero.png';
+import pageBgImg from '../../assets/bg.png';
+import heroImg1 from '../../assets/welcome-hero.png';
+import heroImg2 from '../../assets/welcome-hero-2.png';
+import heroImg3 from '../../assets/welcome-hero-3.png';
 import './Welcome.css';
+
+const HERO_SLIDES = [
+  {
+    id: 'roastery',
+    eyebrow: 'ROASTERY & DAPUR PRODUKSI',
+    title: 'Kontrol stok biji kopi dan bahan baku lebih presisi.',
+    subtitle: 'Pantau takaran resep, batch sangrai, dan ketersediaan inventaris dapur secara real-time.',
+    image: heroImg1,
+    alt: 'Biji kopi sangrai dan persiapan dapur roastery MokaPro',
+    badge: 'Dapur & Roastery'
+  },
+  {
+    id: 'barista',
+    eyebrow: 'RACIKAN BARISTA & KDS',
+    title: 'Antrean pesanan tersinkron langsung ke meja bar.',
+    subtitle: 'Dari kasir langsung tampil di layar barista tanpa kertas struk yang tercecer.',
+    image: heroImg2,
+    alt: 'Racikan kopi dan operasional barista MokaPro',
+    badge: 'Barista & KDS'
+  },
+  {
+    id: 'cafe',
+    eyebrow: 'PENGALAMAN PELANGGAN KAFE',
+    title: 'Lebih mudah melayani, lebih nyaman bekerja.',
+    subtitle: 'Transaksi cepat dengan tunai maupun QRIS untuk menjaga alur layanan kafe tetap lancar.',
+    image: heroImg3,
+    alt: 'Suasana operasional kafe MokaPro',
+    badge: 'Operasional Kafe'
+  }
+];
 
 /**
  * Welcome Page Component
@@ -10,9 +44,26 @@ import './Welcome.css';
  */
 export default function Welcome() {
   const navigate = useNavigate();
+  const [activeSlide, setActiveSlide] = useState(0);
+  const [isPaused, setIsPaused] = useState(false);
+
+  // Auto-slide setiap 2 detik (berhenti sementara saat kursor diarahkan ke kartu)
+  useEffect(() => {
+    if (isPaused) return;
+    const timer = setInterval(() => {
+      setActiveSlide((prev) => (prev + 1) % HERO_SLIDES.length);
+    }, 8000);
+
+    return () => clearInterval(timer);
+  }, [isPaused]);
+
+  const currentSlide = HERO_SLIDES[activeSlide];
 
   return (
-    <div className="welcome-page">
+    <div
+      className="welcome-page"
+      style={{ '--welcome-bg-image': `url(${pageBgImg})` }}
+    >
       {/* Public Navbar Reusable Component */}
       <PublicNavbar />
 
@@ -22,15 +73,17 @@ export default function Welcome() {
           <div className="welcome-hero-grid">
             {/* Left Column: Heading, description, CTA, feature badges */}
             <section className="welcome-left-col">
-              <p className="welcome-eyebrow">Mokapro • Pos &amp; Roastery OS</p>
+              <p className="welcome-eyebrow">MokaPro • POS &amp; Roastery OS</p>
 
               <h1 className="welcome-heading">
-                Selamat datang<br />
+                Selamat datang
+                <br />
                 di <span className="welcome-brand-highlight">MokaPro.</span>
               </h1>
 
               <p className="welcome-description">
-                Transaksi, antrean dapur, stok, dan laporan operasional kafe terhubung dalam satu tempat.
+                Transaksi kasir, antrean dapur barista, stok bahan baku, dan laporan
+                operasional kafe terhubung dalam satu sistem terpadu.
               </p>
 
               <button
@@ -42,8 +95,8 @@ export default function Welcome() {
                 <svg
                   className="welcome-cta-arrow"
                   viewBox="0 0 24 24"
-                  width="16"
-                  height="16"
+                  width="17"
+                  height="17"
                   fill="none"
                   stroke="currentColor"
                   strokeWidth="2.2"
@@ -113,56 +166,76 @@ export default function Welcome() {
               </div>
             </section>
 
-            {/* Right Column: Framed Preview Card */}
-            <aside className="welcome-right-col" aria-label="Ringkasan platform MokaPro">
+            {/* Right Column: Auto-Sliding Preview Card */}
+            <aside
+              className="welcome-right-col"
+              aria-label="Ringkasan platform MokaPro"
+              onMouseEnter={() => setIsPaused(true)}
+              onMouseLeave={() => setIsPaused(false)}
+            >
               <div className="welcome-card-outer">
                 <div className="welcome-card-inner">
-                  {/* Card top brown strip */}
+                  {/* Card top status bar */}
                   <div className="card-header-bar">
                     <div className="card-header-brand">
-                      <div className="card-header-icon-box" aria-hidden="true">
-                        <svg
-                          viewBox="0 0 24 24"
-                          width="12"
-                          height="12"
-                          fill="none"
-                          stroke="#DEBA8F"
-                          strokeWidth="2"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        >
-                          <path d="M7 2.5v2" />
-                          <path d="M11 1.5v3" />
-                          <path d="M15 2.5v2" />
-                          <path d="M4 7.5h11v5.5a3.5 3.5 0 0 1-3.5 3.5h-4A3.5 3.5 0 0 1 4 13V7.5z" />
-                          <path d="M15 9.5h2a2 2 0 0 1 2 2v0a2 2 0 0 1-2 2h-2" />
-                          <path d="M3 20.5h14" />
-                        </svg>
-                      </div>
-                      <span className="card-header-title">MokaPro</span>
+                      <span className="card-live-dot" aria-hidden="true"></span>
+                      <span className="card-header-title">Sistem Siap Operasional</span>
                     </div>
-                    <span className="card-header-tagline">POS &amp; Roastery OS</span>
+                    <span className="card-header-tagline">{currentSlide.badge}</span>
                   </div>
 
                   {/* Card inner body content */}
                   <div className="card-body">
-                    <span className="card-eyebrow">BANGUN PENGALAMAN KAFE TERBAIK</span>
-                    <h2 className="card-title">Lebih mudah melayani, lebih nyaman bekerja.</h2>
-                    <p className="card-subtitle">
-                      Pesanan, racikan barista, inventaris, dan laporan terhubung dalam MokaPro.
-                    </p>
-
-                    <div className="card-image-wrap">
-                      <img
-                        src={heroCoffeeImg}
-                        alt="Pesanan kopi dan operasional barista kafe MokaPro"
-                        className="card-image"
-                      />
+                    <div key={currentSlide.id} className="card-text-fade">
+                      <span className="card-eyebrow">{currentSlide.eyebrow}</span>
+                      <h2 className="card-title">{currentSlide.title}</h2>
+                      <p className="card-subtitle">{currentSlide.subtitle}</p>
                     </div>
 
-                    <p className="card-footer-note">
-                      Satu tempat untuk melayani pelanggan dan mengelola kafe
-                    </p>
+                    {/* Image Carousel Track */}
+                    <div className="card-image-wrap">
+                      <div
+                        className="card-carousel-track"
+                        style={{ transform: `translateX(-${activeSlide * 100}%)` }}
+                      >
+                        {HERO_SLIDES.map((slide) => (
+                          <div className="card-carousel-slide" key={slide.id}>
+                            <img
+                              src={slide.image}
+                              alt={slide.alt}
+                              className="card-image"
+                            />
+                          </div>
+                        ))}
+                      </div>
+
+                      {/* Slide Dots Indicator */}
+                      <div className="card-carousel-dots" role="tablist" aria-label="Pilih slide">
+                        {HERO_SLIDES.map((slide, index) => (
+                          <button
+                            key={slide.id}
+                            type="button"
+                            role="tab"
+                            aria-selected={activeSlide === index}
+                            aria-label={`Slide ${index + 1}: ${slide.badge}`}
+                            className={`carousel-dot ${activeSlide === index ? 'active' : ''}`}
+                            onClick={() => setActiveSlide(index)}
+                          />
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="card-metrics-row">
+                      <div className="card-metric-item">
+                        <span className="metric-label">Alur Pesanan</span>
+                        <span className="metric-value">Kasir → Barista</span>
+                      </div>
+                      <div className="card-metric-divider" aria-hidden="true"></div>
+                      <div className="card-metric-item">
+                        <span className="metric-label">Pembayaran</span>
+                        <span className="metric-value">Tunai &amp; QRIS</span>
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -175,7 +248,7 @@ export default function Welcome() {
       <footer className="welcome-footer">
         <div className="welcome-footer-container">
           <p className="welcome-footer-copy">
-            © 2026 Moka Pro POS &amp; Roastery OS. Dirancang untuk operasional kopi spesialitas.
+            © 2026 MokaPro POS &amp; Roastery OS. Dirancang untuk operasional kopi spesialitas.
           </p>
 
           <div className="welcome-footer-status">

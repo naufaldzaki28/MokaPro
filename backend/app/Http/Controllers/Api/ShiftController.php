@@ -12,6 +12,8 @@ use Illuminate\Support\Facades\DB;
 
 class ShiftController extends Controller
 {
+    private const MAX_SHIFTS_PER_DAY = 3;
+
     public function current(Request $request): JsonResponse
     {
         $user = $request->user();
@@ -27,13 +29,17 @@ class ShiftController extends Controller
         }
 
         $shift = $shiftQuery->first();
+        $todayShifts = $this->getTodayShiftsList();
 
         if ($shift === null) {
             return response()->json([
                 'data' => null,
+                'today_shifts' => $todayShifts,
+                'max_shifts_per_day' => self::MAX_SHIFTS_PER_DAY,
                 'summary' => $this->summaryForOrders(
                     Order::query()
                         ->when($activeRole !== 'admin', fn ($q) => $q->where('user_id', $user->id))
+                        ->where('status', '!=', Order::STATUS_CANCELLED)
                         ->whereDate('created_at', today())
                         ->pluck('id')
                         ->all(),
@@ -44,6 +50,8 @@ class ShiftController extends Controller
 
         return response()->json([
             'data' => $this->shiftData($shift),
+            'today_shifts' => $todayShifts,
+            'max_shifts_per_day' => self::MAX_SHIFTS_PER_DAY,
         ]);
     }
 
@@ -55,32 +63,53 @@ class ShiftController extends Controller
 
         $cashierId = $request->user()->id;
 
-        $shift = DB::transaction(function () use ($cashierId, $validated): ?Shift {
+        $result = DB::transaction(function () use ($cashierId, $validated): array {
             $hasOpenShift = Shift::query()
-                ->where('cashier_id', $cashierId)
                 ->whereNull('closed_at')
                 ->lockForUpdate()
                 ->exists();
 
             if ($hasOpenShift) {
-                return null;
+                return [
+                    'error' => 'Masih ada shift kasir yang sedang aktif. Tutup shift yang berjalan terlebih dahulu sebelum membuka shift berikutnya.',
+                    'shift' => null,
+                ];
             }
 
-            return Shift::query()->create([
+            $todayCount = Shift::query()
+                ->whereDate('opened_at', today())
+                ->lockForUpdate()
+                ->count();
+
+            if ($todayCount >= self::MAX_SHIFTS_PER_DAY) {
+                return [
+                    'error' => 'Kuota 3 shift hari ini (Shift 1, Shift 2, dan Shift 3) sudah terpakai semua.',
+                    'shift' => null,
+                ];
+            }
+
+            $shift = Shift::query()->create([
                 'cashier_id' => $cashierId,
                 'opening_float' => number_format((float) $validated['opening_float'], 2, '.', ''),
                 'opened_at' => now(),
             ])->load('cashier:id,name');
+
+            return [
+                'error' => null,
+                'shift' => $shift,
+            ];
         }, 3);
 
-        if ($shift === null) {
+        if ($result['shift'] === null) {
             return response()->json([
-                'message' => 'Kasir masih memiliki shift aktif. Tutup shift terlebih dahulu.',
+                'message' => $result['error'],
             ], 409);
         }
 
         return response()->json([
-            'data' => $this->shiftData($shift),
+            'data' => $this->shiftData($result['shift']),
+            'today_shifts' => $this->getTodayShiftsList(),
+            'max_shifts_per_day' => self::MAX_SHIFTS_PER_DAY,
         ], 201);
     }
 
@@ -125,7 +154,70 @@ class ShiftController extends Controller
         return response()->json([
             'message' => 'Shift berhasil ditutup.',
             'data' => $this->shiftData($shift),
+            'today_shifts' => $this->getTodayShiftsList(),
+            'max_shifts_per_day' => self::MAX_SHIFTS_PER_DAY,
         ]);
+    }
+
+    private function resolveDailyShiftNumber(Shift $shift): int
+    {
+        $openedDate = ($shift->opened_at ?? $shift->created_at)?->toDateString() ?? today()->toDateString();
+
+        return Shift::query()
+            ->whereDate('opened_at', $openedDate)
+            ->where('id', '<=', $shift->id)
+            ->count();
+    }
+
+    private function shiftPeriodName(int $shiftNumber): string
+    {
+        return match ($shiftNumber) {
+            1 => 'Pagi',
+            2 => 'Siang',
+            3 => 'Malam',
+            default => 'Sesi '.$shiftNumber,
+        };
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    private function getTodayShiftsList(): array
+    {
+        $shifts = Shift::query()
+            ->with('cashier:id,name')
+            ->whereDate('opened_at', today())
+            ->orderBy('id')
+            ->get();
+
+        $list = [];
+        foreach ($shifts as $index => $item) {
+            $num = $index + 1;
+            $period = $this->shiftPeriodName($num);
+            $orderIds = Order::query()
+                ->where('shift_id', $item->id)
+                ->where('status', '!=', Order::STATUS_CANCELLED)
+                ->pluck('id')
+                ->all();
+
+            $summary = $this->summaryForOrders($orderIds, (float) $item->opening_float);
+
+            $list[] = [
+                'id' => $item->id,
+                'shift_number' => $num,
+                'shift_label' => "Shift {$num} ({$period})",
+                'cashier_id' => $item->cashier_id,
+                'cashier_name' => $item->cashier?->name ?? '-',
+                'opening_float' => $item->opening_float,
+                'total_sales' => $summary['total_sales'],
+                'total_orders' => $summary['total_orders'],
+                'opened_at' => $item->opened_at?->toIso8601String(),
+                'closed_at' => $item->closed_at?->toIso8601String(),
+                'is_active' => $item->closed_at === null,
+            ];
+        }
+
+        return $list;
     }
 
     /**
@@ -133,7 +225,11 @@ class ShiftController extends Controller
      */
     private function shiftData(Shift $shift): array
     {
+        $shiftNumber = $this->resolveDailyShiftNumber($shift);
+        $period = $this->shiftPeriodName($shiftNumber);
+
         $orderIds = Order::query()
+            ->where('status', '!=', Order::STATUS_CANCELLED)
             ->where(function ($query) use ($shift): void {
                 $query->where('shift_id', $shift->id)
                     ->orWhere(function ($fallback) use ($shift): void {
@@ -151,6 +247,8 @@ class ShiftController extends Controller
 
         return [
             'id' => $shift->id,
+            'shift_number' => $shiftNumber,
+            'shift_label' => "Shift {$shiftNumber} ({$period})",
             'cashier_id' => $shift->cashier_id,
             'cashier_name' => $shift->cashier?->name,
             'opening_float' => $shift->opening_float,
@@ -181,6 +279,7 @@ class ShiftController extends Controller
 
         $orders = Order::query()
             ->whereIn('id', $orderIds)
+            ->where('status', '!=', Order::STATUS_CANCELLED)
             ->get(['id', 'total', 'payment_method']);
 
         $totalSales = 0.0;
@@ -200,7 +299,7 @@ class ShiftController extends Controller
         $topItem = OrderItem::query()
             ->selectRaw('products.name as product_name, SUM(order_items.quantity) as total_qty')
             ->join('products', 'products.id', '=', 'order_items.product_id')
-            ->whereIn('order_items.order_id', $orderIds)
+            ->whereIn('order_items.order_id', $orders->pluck('id')->all())
             ->groupBy('products.id', 'products.name')
             ->orderByDesc('total_qty')
             ->first();

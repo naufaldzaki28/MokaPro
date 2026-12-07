@@ -28,6 +28,10 @@ Route::post('/shifts/open', [ShiftController::class, 'open'])
     ->middleware(['auth:web', 'role:cashier']);
 Route::post('/shifts/close', [ShiftController::class, 'close'])
     ->middleware(['auth:web', 'role:cashier']);
+Route::get('/tables', [TableController::class, 'index'])
+    ->middleware(['auth:web', 'role:cashier,admin']);
+Route::post('/tables/{table}/clear', [TableController::class, 'clear'])
+    ->middleware(['auth:web', 'role:cashier,admin']);
 
 // Transaksi, Riwayat & KDS
 Route::post('/payments/qris/generate', [QrisController::class, 'generate'])
@@ -40,6 +44,8 @@ Route::get('/kds/orders', [OrderController::class, 'kdsIndex'])
     ->middleware(['auth:web', 'role:barista,admin']);
 Route::patch('/orders/{order}/status', [OrderController::class, 'updateStatus'])
     ->middleware(['auth:web', 'role:barista,admin']);
+Route::post('/orders/{order}/void', [OrderController::class, 'voidOrder'])
+    ->middleware(['auth:web', 'role:cashier,admin']);
 
 // Modul Admin
 Route::middleware(['auth:web', 'role:admin'])->prefix('admin')->group(function (): void {
@@ -63,7 +69,11 @@ Route::middleware(['auth:web', 'role:admin'])->prefix('admin')->group(function (
     Route::post('/users', [AdminUserController::class, 'store']);
     Route::patch('/users/{user}', [AdminUserController::class, 'update']);
     Route::patch('/users/{user}/pin', [AdminUserController::class, 'resetPin']);
-});
+    Route::get('/tables', [TableController::class, 'adminIndex']);
+    Route::post('/tables', [TableController::class, 'store']);
+    Route::patch('/tables/{table}', [TableController::class, 'update']);
+    Route::delete('/tables/{table}', [TableController::class, 'destroy']);
+    });
 
 // Autentikasi PIN & Sesi
 Route::get('/login-options', [SessionController::class, 'loginOptions'])->middleware('throttle:30,1');
@@ -74,3 +84,4 @@ Route::middleware('auth:web')->group(function (): void {
     Route::get('/session', [SessionController::class, 'show']);
     Route::post('/logout', [SessionController::class, 'destroy']);
 });
+

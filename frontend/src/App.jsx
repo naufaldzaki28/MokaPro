@@ -18,6 +18,7 @@ import Inventory from './pages/Admin/Inventory';
 import Menu from './pages/Admin/Menu';
 import Reports from './pages/Admin/Reports';
 import Employees from './pages/Admin/Employees';
+import Tables from './pages/Admin/Tables';
 
 const roleHome = {
   cashier: '/cashier',
@@ -72,6 +73,11 @@ export default function App() {
             <History />
           </ProtectedRoute>
         )} />
+        <Route path="/admin/tables" element={(
+          <ProtectedRoute allowedRoles={['admin']}>
+            <Tables />
+          </ProtectedRoute>
+        )} />
         <Route path="/cashier/shift" element={(
           <ProtectedRoute allowedRoles={['cashier']}>
             <Shift />
@@ -107,6 +113,7 @@ export default function App() {
             <Employees />
           </ProtectedRoute>
         )} />
+
       </Routes>
     </AuthProvider>
   );

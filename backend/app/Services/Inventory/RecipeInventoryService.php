@@ -298,7 +298,83 @@ class RecipeInventoryService
             }
         }, 3);
     }
+public function restoreForVoid(Order $order): void
+    {
+        DB::transaction(function () use ($order): void {
+            $order = Order::query()
+                ->lockForUpdate()
+                ->findOrFail($order->id)
+                ->load('items.product.activeRecipe.recipeIngredients');
 
+            $consumedMovements = StockMovement::query()
+                ->where('order_id', $order->id)
+                ->where('movement_type', 'consumption')
+                ->orderBy('ingredient_id')
+                ->get();
+
+            $restoreMap = [];
+
+            if ($consumedMovements->isNotEmpty()) {
+                foreach ($consumedMovements as $movement) {
+                    $absDelta = ltrim((string) $movement->delta, '-');
+                    $qty = $this->toThousandths($absDelta);
+                    $restoreMap[$movement->ingredient_id] = ($restoreMap[$movement->ingredient_id] ?? 0) + $qty;
+                }
+            } else {
+                foreach ($order->items as $item) {
+                    $recipe = $item->product?->activeRecipe;
+                    if ($recipe === null) {
+                        continue;
+                    }
+
+                    foreach ($recipe->recipeIngredients as $recipeIngredient) {
+                        $lineQty = $this->toThousandths((string) $recipeIngredient->quantity);
+                        $totalLine = $this->checkedMultiply($lineQty, (int) $item->quantity, (int) $recipeIngredient->ingredient_id);
+                        $restoreMap[$recipeIngredient->ingredient_id] = ($restoreMap[$recipeIngredient->ingredient_id] ?? 0) + $totalLine;
+                    }
+                }
+            }
+
+            if ($restoreMap === []) {
+                return;
+            }
+
+            ksort($restoreMap);
+
+            $ingredients = Ingredient::query()
+                ->whereIn('id', array_keys($restoreMap))
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('id');
+
+            foreach ($restoreMap as $ingredientId => $restoreThousandths) {
+                $ingredient = $ingredients->get($ingredientId);
+                if ($ingredient === null || $restoreThousandths <= 0) {
+                    continue;
+                }
+
+                $movement = StockMovement::query()->firstOrCreate(
+                    [
+                        'reference_type' => 'void',
+                        'reference_id' => 'VOID-'.$order->order_number,
+                        'ingredient_id' => $ingredient->id,
+                        'movement_type' => 'void_restore',
+                    ],
+                    [
+                        'order_id' => $order->id,
+                        'delta' => $this->fromThousandths($restoreThousandths),
+                    ],
+                );
+
+                if ($movement->wasRecentlyCreated) {
+                    $currentActual = $this->toThousandths((string) $ingredient->actual_quantity);
+                    $ingredient->actual_quantity = $this->fromThousandths($currentActual + $restoreThousandths);
+                    $ingredient->save();
+                }
+            }
+        }, 3);
+    }
     public function activeReservationThousandths(int $ingredientId): int
     {
         $query = StockReservation::query()

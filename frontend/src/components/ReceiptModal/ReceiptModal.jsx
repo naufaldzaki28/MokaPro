@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import './ReceiptModal.css';
 
 function formatRupiah(val) {
@@ -38,6 +38,8 @@ export default function ReceiptModal({
   fallbackCashierName = '',
   onClose,
 }) {
+  const [copied, setCopied] = useState(false);
+
   useEffect(() => {
     if (!isOpen) return;
 
@@ -72,6 +74,34 @@ export default function ReceiptModal({
     window.print();
   };
 
+  const handleCopyText = async () => {
+    const lines = [
+      `${storeName} - ${storeSubtitle}`,
+      `No. Order: ${order.order_number}`,
+      `Tanggal: ${formatReceiptDate(order.created_at)}`,
+      `Kasir: ${cashierName}`,
+      `Tipe: ${orderTypeDisplay}`,
+      `Metode: ${formatPaymentLabel(order.payment_method)}`,
+      '------------------------------',
+      ...(order.items || []).map(
+        (item) =>
+          `${item.quantity}x ${item.name} = ${formatRupiah(Number(item.price || 0) * Number(item.quantity || 1))}`,
+      ),
+      '------------------------------',
+      `Subtotal: ${formatRupiah(subtotal)}`,
+      `PB1 (${effectiveTaxPercent}%): ${formatRupiah(tax)}`,
+      `TOTAL: ${formatRupiah(total)}`,
+    ];
+
+    try {
+      await navigator.clipboard.writeText(lines.join('\n'));
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // Ignore clipboard failure
+    }
+  };
+
   return (
     <div
       className="receipt-modal-overlay"
@@ -85,9 +115,12 @@ export default function ReceiptModal({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="receipt-modal-topbar no-print">
-          <h2 id="receipt-modal-title" className="receipt-topbar-title">
-            Struk Transaksi Digital
-          </h2>
+          <div>
+            <h2 id="receipt-modal-title" className="receipt-topbar-title">
+              Struk Transaksi Digital
+            </h2>
+            <span className="receipt-topbar-sub">Siap cetak thermal 80mm atau salin teks</span>
+          </div>
           <button
             type="button"
             className="receipt-close-btn"
@@ -209,6 +242,13 @@ export default function ReceiptModal({
             onClick={onClose}
           >
             Tutup
+          </button>
+          <button
+            type="button"
+            className="receipt-btn-copy"
+            onClick={handleCopyText}
+          >
+            {copied ? 'Tersalin ✓' : 'Salin Teks'}
           </button>
           <button
             type="button"

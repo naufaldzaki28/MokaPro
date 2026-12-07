@@ -4,6 +4,35 @@ import './CustomizeProductModal.css';
 const ICE_OPTIONS = ['Es Normal', 'Sedikit Es', 'Tanpa Es'];
 const SUGAR_OPTIONS = ['Gula Normal', 'Sedikit Gula', 'Ekstra Gula'];
 
+function checkIsFoodProduct(product) {
+  const category = String(product?.category || '').toLowerCase();
+  const name = String(product?.name || '').toLowerCase();
+
+  const foodKeywords = [
+    'pastry',
+    'food',
+    'makanan',
+    'snack',
+    'dessert',
+    'croissant',
+    'cake',
+    'roti',
+    'bread',
+    'cookie',
+    'brownie',
+    'sandwich',
+    'toast',
+    'waffle',
+    'muffin',
+    'donat',
+    'donut',
+  ];
+
+  return foodKeywords.some(
+    (keyword) => category.includes(keyword) || name.includes(keyword)
+  );
+}
+
 /**
  * CustomizeProductModal component
  * Modal kustomisasi produk sebelum masuk ke keranjang kasir
@@ -16,6 +45,7 @@ export default function CustomizeProductModal({
 }) {
   const productModifiers = Array.isArray(product?.modifiers) ? product.modifiers : [];
   const hasCustomModifiers = productModifiers.length > 0;
+  const isFoodProduct = checkIsFoodProduct(product);
 
   const initialIce = product?.name === 'Kopi Susu Gula Aren' ? 'Sedikit Es' : 'Es Normal';
   const [selectedIce, setSelectedIce] = useState(initialIce);
@@ -69,7 +99,7 @@ export default function CustomizeProductModal({
           chosenModifierIds.push(Number(mod.id));
         }
       });
-    } else {
+    } else if (!isFoodProduct) {
       if (selectedIce) notesArray.push(selectedIce);
       if (selectedSugar) notesArray.push(selectedSugar);
     }
@@ -187,7 +217,7 @@ export default function CustomizeProductModal({
               </div>
             );
           })
-        ) : (
+        ) : !isFoodProduct ? (
           <>
             <div className="customize-option-group">
               <label className="customize-option-label">Opsi Es (Ice Level)</label>
@@ -221,7 +251,7 @@ export default function CustomizeProductModal({
               </div>
             </div>
           </>
-        )}
+        ) : null}
 
         <div className="customize-option-group">
           <label htmlFor="custom-notes-input" className="customize-option-label">
@@ -233,7 +263,11 @@ export default function CustomizeProductModal({
             className="customize-notes-input"
             value={customNote}
             onChange={(e) => setCustomNote(e.target.value)}
-            placeholder=""
+            placeholder={
+              isFoodProduct
+                ? 'Contoh: Hangatkan, tanpa mentega...'
+                : 'Contoh: Less ice, extra hot...'
+            }
           />
         </div>
 

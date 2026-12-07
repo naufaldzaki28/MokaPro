@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../auth/useAuth';
 import { apiFetch } from '../../lib/api';
 import PublicNavbar from '../PublicNavbar/PublicNavbar';
+import pageBgImg from '../../assets/bg.png';
 import './PinLogin.css';
 
 /**
@@ -97,7 +98,10 @@ export default function PinLogin({
   };
 
   return (
-    <div className="pin-login-page">
+    <div
+      className="pin-login-page"
+      style={{ '--pin-bg-image': `url(${pageBgImg})` }}
+    >
       {/* Public Navbar Reusable Component */}
       <PublicNavbar />
 
@@ -194,7 +198,7 @@ export default function PinLogin({
                 setPin(e.target.value.replace(/\D/g, '').slice(0, 12));
                 if (errorMessage) setErrorMessage('');
               }}
-              placeholder=""
+              placeholder="••••••"
               autoComplete="off"
             />
 
@@ -230,7 +234,7 @@ export default function PinLogin({
 
           {/* Helper Note */}
           <p className="pin-helper-note">
-            Gunakan PIN karyawan 6–12 angka.
+            Gunakan PIN karyawan 6 angka.
           </p>
         </div>
       </main>
@@ -239,7 +243,7 @@ export default function PinLogin({
       <footer className="pin-login-footer">
         <div className="pin-login-footer-container">
           <p className="pin-login-footer-copy">
-            © 2026 Moka Pro POS &amp; Roastery OS. Dirancang untuk operasional kopi spesialitas.
+            © 2026 MokaPro POS &amp; Roastery OS. Dirancang untuk operasional kopi spesialitas.
           </p>
 
           <div className="pin-login-footer-status">

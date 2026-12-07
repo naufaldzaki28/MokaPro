@@ -1,40 +1,64 @@
 /* ============================================================
-   Cashier Page Styling
-   Source of Truth: kasir.png, kasir keranjang.png
+   Cashier Page Styling — Dual-Tone Roastery (Dark Frame + Bright Workspace)
    ============================================================ */
 
 .cashier-page {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  background-color: #faf7f2;
-  color: #1f1a17;
+  background-color: #f4ede4;
+  color: #241711;
   box-sizing: border-box;
 }
 
-/* Main Area */
 .cashier-main {
   flex: 1;
-  padding: 16px 24px 24px 24px;
+  padding: 20px 24px 28px 24px;
   box-sizing: border-box;
   display: flex;
 }
 
 .cashier-container {
   display: grid;
-  grid-template-columns: 1fr 310px;
-  gap: 20px;
+  grid-template-columns: 1fr 340px;
+  gap: 24px;
   width: 100%;
-  max-width: 1240px;
+  max-width: 1360px;
   margin: 0 auto;
   align-items: start;
 }
 
-/* Products Section (Left) */
 .cashier-products-section {
   display: flex;
   flex-direction: column;
   min-width: 0;
+}
+
+.cashier-feedback-banner {
+  margin-bottom: 14px;
+  padding: 11px 16px;
+  border-radius: 10px;
+  background-color: #eaf7ee;
+  border: 1px solid #b7e4c7;
+  color: #1b6b3a;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.cashier-status-text {
+  padding: 28px;
+  text-align: center;
+  color: #78685d;
+  font-size: 13.5px;
+}
+
+.cashier-error-box {
+  padding: 24px;
+  text-align: center;
+  color: #b91c1c;
+  background-color: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 12px;
 }
 
 /* Toolbar: Search & Order Options */
@@ -43,7 +67,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 12px;
+  margin-bottom: 14px;
 }
 
 .cashier-search-wrap {
@@ -52,73 +76,82 @@
 
 .cashier-search-input {
   width: 100%;
-  height: 38px;
-  background-color: #f6efe8;
-  border: 1px solid #ede5dc;
-  border-radius: 8px;
-  padding: 0 14px;
-  font-size: 13px;
-  color: #261a15;
+  height: 42px;
+  background-color: #ffffff;
+  border: 1px solid #dfd3c5;
+  border-radius: 10px;
+  padding: 0 15px;
+  font-size: 13.5px;
+  color: #241711;
   outline: none;
   box-sizing: border-box;
-  transition: border-color 0.16s ease, background-color 0.16s ease;
+  box-shadow: 0 2px 6px rgba(36, 23, 17, 0.03);
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.cashier-search-input::placeholder {
+  color: #9a8a7e;
 }
 
 .cashier-search-input:focus {
-  background-color: #ffffff;
-  border-color: #bd733d;
-  box-shadow: 0 0 0 2px rgba(189, 115, 61, 0.1);
+  border-color: #c87a38;
+  box-shadow: 0 0 0 3px rgba(200, 122, 56, 0.15);
 }
 
 .cashier-order-options {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
 
 .cashier-option-btn {
-  height: 38px;
-  padding: 0 14px;
-  border-radius: 8px;
-  font-size: 12.5px;
+  height: 42px;
+  padding: 0 15px;
+  border-radius: 10px;
+  font-size: 13px;
   font-weight: 600;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   gap: 6px;
   user-select: none;
-  border: 1px solid #ede5dc;
+  border: 1px solid #dfd3c5;
   transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
   white-space: nowrap;
 }
 
 .table-select-btn {
-  background-color: #f6efe8;
-  color: #3b2519;
+  background-color: #ffffff;
+  color: #362218;
 }
 
 .table-select-btn:hover {
-  background-color: #eee4da;
+  background-color: #faf5ef;
+  border-color: #c87a38;
+  color: #b86826;
 }
 
 .option-icon {
   flex-shrink: 0;
+  color: #c87a38;
 }
 
 .mode-btn {
-  background-color: #f6efe8;
-  color: #7a6d64;
+  background-color: #ffffff;
+  color: #78685d;
 }
 
 .mode-btn:hover {
-  background-color: #eee4da;
-  color: #261a15;
+  color: #241711;
+  border-color: #cbbba9;
 }
 
 .mode-btn.active {
-  background-color: #3b2519;
+  background-color: #2b1a12;
   color: #ffffff;
-  border-color: #3b2519;
+  border-color: #2b1a12;
+  font-weight: 700;
+  box-shadow: 0 4px 10px rgba(43, 26, 18, 0.18);
 }
 
 /* Category Filter Bar */
@@ -126,38 +159,38 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 14px;
+  margin-bottom: 18px;
   overflow-x: auto;
   padding-bottom: 2px;
 }
 
 .cashier-category-pill {
-  border-radius: 8px;
-  padding: 6px 14px;
+  border-radius: 9px;
+  padding: 7px 15px;
   font-size: 12.5px;
-  font-weight: 500;
+  font-weight: 600;
   cursor: pointer;
   transition: all 0.15s ease;
   white-space: nowrap;
   user-select: none;
   background-color: #ffffff;
-  border: 1px solid #ede5dc;
-  color: #6e625a;
+  border: 1px solid #e3d8cb;
+  color: #6b5b50;
 }
 
 .cashier-category-pill:hover {
-  border-color: #d8c8b8;
-  color: #261a15;
+  border-color: #c87a38;
+  color: #241711;
 }
 
 .cashier-category-pill.active {
-  background-color: #3b2519;
+  background-color: #d98236;
   color: #ffffff;
-  border-color: #3b2519;
-  font-weight: 600;
+  border-color: #d98236;
+  font-weight: 700;
+  box-shadow: 0 3px 10px rgba(217, 130, 54, 0.25);
 }
 
-/* Grid Wrap */
 .cashier-grid-wrap {
   width: 100%;
 }
@@ -165,21 +198,21 @@
 /* Cart Section (Right) */
 .cashier-cart-section {
   position: sticky;
-  top: 72px;
-  height: calc(100vh - 146px);
-  max-height: 520px;
+  top: 78px;
+  height: calc(100vh - 148px);
+  max-height: 580px;
 }
 
-/* Footer Bar */
+/* Footer Bar — Dark Espresso Accent */
 .cashier-footer {
-  background-color: #fffdf9;
-  border-top: 1px solid #ece4d9;
-  padding: 12px 0;
+  background-color: #18100c;
+  border-top: 1px solid rgba(255, 236, 218, 0.1);
+  padding: 13px 0;
   box-sizing: border-box;
 }
 
 .cashier-footer-container {
-  max-width: 1240px;
+  max-width: 1360px;
   margin: 0 auto;
   padding: 0 24px;
   display: flex;
@@ -190,7 +223,7 @@
 }
 
 .cashier-footer-copy {
-  color: #8a7c73;
+  color: #a8988c;
   margin: 0;
 }
 
@@ -204,28 +237,29 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: #2e7d5e;
-  font-weight: 500;
+  color: #4ade80;
+  font-weight: 600;
 }
 
 .status-dot {
-  width: 6.5px;
-  height: 6.5px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
-  background-color: #27a876;
+  background-color: #22c55e;
+  box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.22);
   display: inline-block;
 }
 
 .status-separator {
-  color: #c4b9ae;
+  color: rgba(255, 236, 218, 0.25);
   user-select: none;
 }
 
 .terminal-id {
-  color: #8a7c73;
+  color: #d6c7bc;
+  font-weight: 500;
 }
 
-/* Responsive Adaptations */
 @media (max-width: 1024px) {
   .cashier-container {
     grid-template-columns: 1fr;
@@ -250,4 +284,110 @@
     gap: 8px;
     align-items: flex-start;
   }
+}
+
+/* Hold Order / Open Bill UI */
+.held-orders-btn {
+  background-color: #fef3c7 !important;
+  border-color: #f59e0b !important;
+  color: #92400e !important;
+  font-weight: 700;
+}
+
+.held-orders-btn.active {
+  background-color: #d98236 !important;
+  border-color: #d98236 !important;
+  color: #ffffff !important;
+}
+
+.held-orders-drawer {
+  background-color: #ffffff;
+  border: 1px solid #e6dcd0;
+  border-radius: 14px;
+  padding: 14px 16px;
+  margin-bottom: 14px;
+  box-shadow: 0 6px 18px rgba(36, 23, 17, 0.06);
+}
+
+.held-orders-drawer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  font-size: 13px;
+  color: #241711;
+}
+
+.held-drawer-close {
+  background: none;
+  border: none;
+  color: #78685d;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.held-orders-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.held-order-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  background-color: #faf6f1;
+  border: 1px solid #eadfd2;
+  border-radius: 10px;
+  flex-wrap: wrap;
+}
+
+.held-order-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.held-order-info strong {
+  font-size: 13px;
+  color: #241711;
+}
+
+.held-order-info span {
+  font-size: 11.5px;
+  color: #78685d;
+}
+
+.held-order-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.held-btn-resume {
+  background-color: #2b1a12;
+  color: #ffffff;
+  border: none;
+  border-radius: 7px;
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.held-btn-resume:hover {
+  background-color: #41291d;
+}
+
+.held-btn-delete {
+  background-color: #fee2e2;
+  color: #dc2626;
+  border: none;
+  border-radius: 7px;
+  padding: 6px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
 }

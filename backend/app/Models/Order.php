@@ -17,10 +17,13 @@ class Order extends Model
 
     public const STATUS_COMPLETED = 'Selesai';
 
+    public const STATUS_CANCELLED = 'Dibatalkan';
+
     public const STATUSES = [
         self::STATUS_PENDING,
         self::STATUS_PROCESSING,
         self::STATUS_COMPLETED,
+        self::STATUS_CANCELLED,
     ];
 
     protected $guarded = ['id'];

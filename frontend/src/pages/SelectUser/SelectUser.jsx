@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import PublicNavbar from '../../components/PublicNavbar/PublicNavbar';
+import pageBgImg from '../../assets/bg.png';
 import roleCashierIcon from '../../assets/role-cashier.png';
 import roleBaristaIcon from '../../assets/role-barista.png';
 import roleAdminIcon from '../../assets/role-admin.png';
@@ -17,8 +18,8 @@ export default function SelectUser() {
     {
       id: 'cashier',
       name: 'Kasir',
-      roleTitle: 'Kasir',
-      description: 'Pemesanan, pembayaran, dan kas shift',
+      roleTitle: 'Kasir / Front Desk',
+      description: 'Pemesanan, pembayaran tunai & QRIS, serta kas shift',
       icon: roleCashierIcon,
       alt: 'Role Kasir',
       path: '/cashier/pin'
@@ -27,7 +28,7 @@ export default function SelectUser() {
       id: 'barista',
       name: 'Barista',
       roleTitle: 'Barista / Dapur',
-      description: 'Antrean pesanan dan proses racik',
+      description: 'Antrean pesanan pelanggan dan proses racik minuman',
       icon: roleBaristaIcon,
       alt: 'Role Barista',
       path: '/barista/pin'
@@ -36,7 +37,7 @@ export default function SelectUser() {
       id: 'admin',
       name: 'Pengelola',
       roleTitle: 'Admin / Pengelola',
-      description: 'Inventaris, laporan, dan pengelolaan sistem',
+      description: 'Inventaris bahan baku, laporan, dan pengelolaan sistem',
       icon: roleAdminIcon,
       alt: 'Role Admin / Pengelola',
       path: '/admin/pin'
@@ -44,7 +45,10 @@ export default function SelectUser() {
   ];
 
   return (
-    <div className="select-user-page">
+    <div
+      className="select-user-page"
+      style={{ '--select-bg-image': `url(${pageBgImg})` }}
+    >
       {/* Public Navbar Reusable Component */}
       <PublicNavbar />
 
@@ -82,7 +86,7 @@ export default function SelectUser() {
             <span className="select-user-eyebrow">AKSES OPERASIONAL</span>
             <h1 className="select-user-title">Pilih akun karyawan</h1>
             <p className="select-user-subtitle">
-              Pilih akun sesuai pekerjaanmu, lalu masukkan PIN untuk masuk.
+              Pilih peran sesuai tugas operasionalmu, lalu masukkan PIN untuk masuk.
             </p>
           </section>
 
@@ -147,7 +151,7 @@ export default function SelectUser() {
       <footer className="select-user-footer">
         <div className="select-user-footer-container">
           <p className="select-user-footer-copy">
-            © 2026 Moka Pro POS &amp; Roastery OS. Dirancang untuk operasional kopi spesialitas.
+            © 2026 MokaPro POS &amp; Roastery OS. Dirancang untuk operasional kopi spesialitas.
           </p>
 
           <div className="select-user-footer-status">

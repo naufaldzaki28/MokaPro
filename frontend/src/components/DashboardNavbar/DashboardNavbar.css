@@ -1,20 +1,25 @@
 /* ============================================================
-   DashboardNavbar Styling
-   Source of Truth: kasir.png, kasir keranjang.png
+   DashboardNavbar Styling — Vibrant Dark Roastery (Responsive)
    ============================================================ */
 
 .dashboard-navbar {
   width: 100%;
-  background-color: #ffffff;
-  border-bottom: 1px solid #ece7e1;
+  background-color: #140f0c;
+  border-bottom: 1px solid rgba(255, 236, 218, 0.12);
   box-sizing: border-box;
+  position: sticky;
+  top: 0;
+  z-index: 30;
 }
 
 .dashboard-navbar-container {
+  max-width: 1360px;
+  margin: 0 auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 58px;
+  gap: 12px;
+  min-height: 60px;
   padding: 0 24px;
   box-sizing: border-box;
 }
@@ -24,6 +29,7 @@
   display: flex;
   align-items: center;
   gap: 14px;
+  min-width: 0;
 }
 
 .dashboard-navbar-brand {
@@ -32,60 +38,64 @@
   gap: 10px;
   text-decoration: none;
   user-select: none;
+  flex-shrink: 0;
 }
 
 .dashboard-logo-icon {
-  width: 30px;
-  height: 30px;
-  background-color: #3b2519;
-  border-radius: 8px;
+  width: 32px;
+  height: 32px;
+  background-color: #2c1e16;
+  border: 1px solid rgba(245, 166, 75, 0.35);
+  border-radius: 9px;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  box-shadow: 0 1px 2px rgba(59, 37, 25, 0.12);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
 }
 
 .dashboard-title {
   font-size: 18px;
-  font-weight: 700;
+  font-weight: 800;
   line-height: 1;
-  letter-spacing: -0.2px;
+  letter-spacing: -0.3px;
   display: flex;
   align-items: center;
 }
 
-.brand-moka {
-  color: #382419;
-  font-weight: 700;
+.dashboard-title .brand-moka {
+  color: #ffffff !important;
+  font-weight: 800;
 }
 
-.brand-pro {
-  color: #bd733d;
-  font-weight: 700;
+.dashboard-title .brand-pro {
+  color: #f5a64b !important;
+  font-weight: 800;
 }
 
 .dashboard-branch-pill {
-  background-color: #f6efe8;
-  color: #8f7f74;
+  background-color: #211813;
+  border: 1px solid rgba(255, 236, 218, 0.14);
+  color: #d6c7bc;
   font-size: 12px;
   font-weight: 500;
-  letter-spacing: 0.1px;
   line-height: 1;
   border-radius: 9999px;
-  padding: 6px 12px;
+  padding: 6px 13px;
   display: inline-flex;
   align-items: center;
   gap: 6px;
   user-select: none;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .dashboard-branch-pill .pill-icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: #8f7f74;
+  color: #f5a64b;
   flex-shrink: 0;
 }
 
@@ -94,50 +104,56 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  min-width: 0;
 }
 
 .dashboard-nav-pill-group {
-  background-color: #f6efe8;
+  background-color: #211813;
+  border: 1px solid rgba(255, 236, 218, 0.12);
   border-radius: 9999px;
   padding: 3px;
   display: inline-flex;
   align-items: center;
-  gap: 2px;
+  gap: 3px;
 }
 
 .dashboard-nav-tab {
   padding: 6px 16px;
   font-size: 12.5px;
-  font-weight: 500;
-  color: #6e625a;
+  font-weight: 600;
+  color: #c4b4a7;
   text-decoration: none;
   border-radius: 9999px;
-  transition: background-color 0.15s ease, color 0.15s ease;
+  transition: background-color 0.16s ease, color 0.16s ease;
   white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .dashboard-nav-tab:hover {
-  color: #261a15;
+  color: #ffffff;
+  background-color: rgba(255, 236, 218, 0.08);
 }
 
 .dashboard-nav-tab.active {
-  background-color: #c07a46;
-  color: #ffffff;
-  font-weight: 600;
-  box-shadow: 0 1px 3px rgba(192, 122, 70, 0.25);
+  background-color: #f09336;
+  color: #170e09;
+  font-weight: 700;
+  box-shadow: 0 2px 10px rgba(240, 147, 54, 0.32);
 }
 
-/* Right Section: User Info Card & Ganti Pengguna */
+/* Right Section */
 .dashboard-navbar-right {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
+  flex-shrink: 0;
 }
 
 .dashboard-user-badge {
-  background-color: #f6efe8;
-  border-radius: 8px;
-  padding: 4px 12px;
+  background-color: #211813;
+  border: 1px solid rgba(255, 236, 218, 0.12);
+  border-radius: 9px;
+  padding: 5px 12px;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -148,34 +164,37 @@
 .dashboard-user-name {
   font-size: 12px;
   font-weight: 700;
-  color: #261a15;
+  color: #ffffff;
+  white-space: nowrap;
 }
 
 .dashboard-user-role {
   font-size: 10px;
-  color: #8a7c73;
+  font-weight: 600;
+  color: #f5a64b;
 }
 
 .dashboard-switch-user-btn {
-  background-color: #ffffff;
-  border: 1px solid #e2d7cc;
+  background-color: #211813;
+  border: 1px solid rgba(255, 236, 218, 0.18);
   border-radius: 9999px;
-  padding: 6px 14px;
+  padding: 7px 14px;
   font-size: 12px;
   font-weight: 600;
-  color: #261a15;
+  color: #f7ece1;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
   cursor: pointer;
-  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
   user-select: none;
+  white-space: nowrap;
 }
 
 .dashboard-switch-user-btn:hover {
-  background-color: #faf7f2;
-  border-color: #bd733d;
-  color: #bd733d;
+  background-color: rgba(239, 68, 68, 0.18);
+  border-color: rgba(248, 113, 113, 0.5);
+  color: #fca5a5;
 }
 
 .dashboard-switch-user-btn:disabled {
@@ -185,7 +204,7 @@
 
 .dashboard-logout-error {
   max-width: 180px;
-  color: #b42318;
+  color: #fca5a5;
   font-size: 11px;
 }
 
@@ -195,9 +214,68 @@
   justify-content: center;
 }
 
-/* Responsive */
-@media (max-width: 900px) {
+/* ============================================================
+   Responsive Breakpoints (Tablet & Mobile)
+   ============================================================ */
+
+/* Tablet & Laptop Layar Sedang (< 1080px): Tab navigasi turun ke baris ke-2 */
+@media (max-width: 1080px) {
+  .dashboard-navbar-container {
+    flex-wrap: wrap;
+    height: auto;
+    padding: 10px 16px;
+    row-gap: 10px;
+  }
+
+  .dashboard-navbar-left {
+    order: 1;
+  }
+
+  .dashboard-navbar-right {
+    order: 2;
+  }
+
   .dashboard-navbar-center {
+    order: 3;
+    width: 100%;
+    justify-content: flex-start;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none; /* Firefox */
+    padding-bottom: 2px;
+  }
+
+  .dashboard-navbar-center::-webkit-scrollbar {
+    display: none; /* Chrome/Safari */
+  }
+
+  .dashboard-nav-pill-group {
+    width: max-content;
+  }
+}
+
+/* Mobile (< 600px): Padatkan jarak & sembunyikan pill cabang agar lega */
+@media (max-width: 600px) {
+  .dashboard-navbar-container {
+    padding: 8px 12px;
+    row-gap: 8px;
+  }
+
+  .dashboard-branch-pill {
     display: none;
+  }
+
+  .dashboard-user-badge {
+    padding: 4px 9px;
+  }
+
+  .dashboard-switch-user-btn {
+    padding: 6px 11px;
+    font-size: 11.5px;
+  }
+
+  .dashboard-nav-tab {
+    padding: 6px 13px;
+    font-size: 12px;
   }
 }

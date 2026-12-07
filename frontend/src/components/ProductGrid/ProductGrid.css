@@ -1,12 +1,11 @@
 /* ============================================================
-   ProductGrid Component Styling
-   Source of Truth: kasir.png, kasir keranjang.png
+   ProductGrid Component Styling — Bright Roastery Workspace
    ============================================================ */
 
 .product-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 14px;
+  gap: 15px;
   width: 100%;
   box-sizing: border-box;
 }
@@ -14,12 +13,13 @@
 .product-grid-empty {
   padding: 48px 24px;
   text-align: center;
-  color: #8a7c73;
+  color: #78685d;
   font-size: 14px;
+  font-weight: 500;
   grid-column: 1 / -1;
   background-color: #ffffff;
-  border: 1px dashed #ede5dc;
-  border-radius: 14px;
+  border: 1px dashed #d8cbbd;
+  border-radius: 16px;
 }
 
 @media (max-width: 1024px) {

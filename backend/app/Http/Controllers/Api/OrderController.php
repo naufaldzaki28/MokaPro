@@ -9,10 +9,12 @@ use App\Models\Ingredient;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\Shift;
+use App\Models\User;
 use App\Services\Inventory\RecipeInventoryService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -38,6 +40,7 @@ class OrderController extends Controller
     {
         $orders = Order::query()
             ->with(['items.product:id,code,name', 'user:id,name'])
+            ->where('status', '!=', Order::STATUS_CANCELLED)
             ->where(function ($query): void {
                 $query->where('status', '!=', Order::STATUS_COMPLETED)
                     ->orWhereDate('created_at', today());
@@ -68,6 +71,26 @@ class OrderController extends Controller
 
         try {
             $order = DB::transaction(function () use ($validated, $request): Order {
+                $user = $request->user();
+                $userId = $user?->id;
+                $activeShiftId = $userId === null
+                    ? null
+                    : Shift::query()
+                        ->where('cashier_id', $userId)
+                        ->whereNull('closed_at')
+                        ->latest('id')
+                        ->value('id');
+
+                $isCashierOnly = $user !== null
+                    && $user->roles()->where('code', 'cashier')->exists()
+                    && ! $user->roles()->where('code', 'admin')->exists();
+
+                if ($isCashierOnly && $activeShiftId === null) {
+                    throw ValidationException::withMessages([
+                        'shift' => ['Anda belum membuka shift kasir. Silakan buka shift terlebih dahulu sebelum melakukan transaksi.'],
+                    ]);
+                }
+
                 $productIds = array_values(array_unique(array_column($validated['items'], 'id')));
                 $products = Product::query()
                     ->with(['activeRecipe.recipeIngredients', 'modifiers:id,name,type,value'])
@@ -83,7 +106,7 @@ class OrderController extends Controller
                     $isOccupied = Order::query()
                         ->where('type', 'Dine-In')
                         ->where('table_number', $tableNumber)
-                        ->where('status', '!=', Order::STATUS_COMPLETED)
+                        ->whereNotIn('status', [Order::STATUS_COMPLETED, Order::STATUS_CANCELLED])
                         ->lockForUpdate()
                         ->exists();
 
@@ -143,15 +166,6 @@ class OrderController extends Controller
                 $normalizedPayment = in_array(strtolower($validated['payment_method']), ['qris'], true)
                     ? 'qris'
                     : 'cash';
-
-                $userId = $request->user()?->id;
-                $activeShiftId = $userId === null
-                    ? null
-                    : Shift::query()
-                        ->where('cashier_id', $userId)
-                        ->whereNull('closed_at')
-                        ->latest('id')
-                        ->value('id');
 
                 $orderNumber = $this->generateUniqueOrderNumber();
 
@@ -228,11 +242,59 @@ class OrderController extends Controller
             'status' => ['required', 'string', Rule::in(Order::STATUSES)],
         ]);
 
+        if ($order->status === Order::STATUS_CANCELLED) {
+            return response()->json([
+                'message' => 'Pesanan yang sudah dibatalkan (Void) tidak dapat diubah statusnya.',
+            ], 409);
+        }
+
         $order->update(['status' => $validated['status']]);
         $order->load(['items.product:id,code,name', 'user:id,name']);
 
         return response()->json([
             'data' => $this->orderData($order),
+        ]);
+    }
+
+    public function voidOrder(Request $request, Order $order): JsonResponse
+    {
+        $validated = $request->validate([
+            'admin_pin' => ['required', 'string', 'digits:6'],
+            'reason' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        if ($order->status === Order::STATUS_CANCELLED) {
+            return response()->json([
+                'message' => 'Transaksi ini sudah pernah dibatalkan (Void).',
+            ], 409);
+        }
+
+        // Verifikasi PIN akun Admin / Pengelola yang aktif melalui relasi roles
+        $admins = User::query()
+            ->where('active', true)
+            ->whereHas('roles', fn ($query) => $query->where('code', 'admin'))
+            ->get(['id', 'name', 'pin_hash']);
+
+        $authorizedAdmin = $admins->first(
+            fn (User $admin): bool => ! empty($admin->pin_hash) && Hash::check($validated['admin_pin'], $admin->pin_hash),
+        );
+
+        if ($authorizedAdmin === null) {
+            return response()->json([
+                'message' => 'PIN Otorisasi Admin tidak valid.',
+            ], 422);
+        }
+
+        $updatedOrder = DB::transaction(function () use ($order): Order {
+            $this->inventory->restoreForVoid($order);
+            $order->update(['status' => Order::STATUS_CANCELLED]);
+
+            return $order->fresh(['items.product:id,code,name', 'user:id,name']);
+        }, 3);
+
+        return response()->json([
+            'message' => "Transaksi {$order->order_number} dibatalkan (Void oleh {$authorizedAdmin->name}) & stok dikembalikan.",
+            'data' => $this->orderData($updatedOrder),
         ]);
     }
 

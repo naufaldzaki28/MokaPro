@@ -13,7 +13,8 @@ export default function ProductCard({ product, onAddToCart }) {
   const { name, price, image_url: imageUrl, image } = product;
   const [imgFailed, setImgFailed] = useState(false);
 
-  const resolvedImage = !imgFailed ? (imageUrl || image || null) : null;
+  // Gunakan aset lokal yang bersih jika ada; fallback ke imageUrl dari server
+  const resolvedImage = !imgFailed ? (image || imageUrl || null) : null;
 
   const formatPrice = (val) => {
     return `Rp ${Number(val || 0).toLocaleString('id-ID')}`;
@@ -48,18 +49,7 @@ export default function ProductCard({ product, onAddToCart }) {
             onError={() => setImgFailed(true)}
           />
         ) : (
-          <div
-            aria-hidden="true"
-            style={{
-              width: '100%',
-              height: '100%',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              backgroundColor: '#f3ece4',
-              color: '#8c6d53',
-            }}
-          >
+          <div className="product-card-img-fallback" aria-hidden="true">
             <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
               <path d="M18 8h1a4 4 0 0 1 0 8h-1" />
               <path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z" />
